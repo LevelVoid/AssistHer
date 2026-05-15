@@ -45,6 +45,7 @@ export const Colors = {
   textSecondary: '#8E8E93',
   textTertiary: '#AEAEB2',
   separator: '#E5E5EA',
+  divider: '#E5E5EA',    // alias — some screens use divider, some use separator
   cardBackground: '#FFFFFF',
   overlay: 'rgba(0,0,0,0.5)',
 } as const;

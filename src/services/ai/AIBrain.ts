@@ -26,6 +26,7 @@ import {
   CHAT_SYSTEM_PROMPT,
   CASUAL_PHRASES,
 } from './prompts';
+import {buildContext} from './SharedContextEngine';
 
 // ── Engine type ────────────────────────────────────────────────────────────
 type EngineType = 'local' | 'cloud';
@@ -197,6 +198,29 @@ User's question: ${text}`;
     const rawJSON = await this.cloudEngine.generateDailyGoalsJSON(context);
     const output = parseGoalsJSON(rawJSON);
     return {output, engine: 'cloud'};
+  }
+
+  // ── Convenience: auto-build context then dispatch ────────────────────
+  // These are the methods screens actually call — no need to manually
+  // build context strings. Mirrors the implicit context injection in iOS
+  // where SharedContextEngine.shared was called inside the VC before dispatch.
+
+  /** Chat with auto-built health context — used by ChatbotScreen */
+  async chat(text: string): Promise<{reply: string; engine: EngineType}> {
+    const context = await buildContext();
+    return this.sendChatMessage(text, context);
+  }
+
+  /** Meal recommendations with auto-built context — used by DietScreen */
+  async getMealRecommendations(): Promise<{output: MealRecommendationOutput; engine: EngineType}> {
+    const context = await buildContext();
+    return this.generateMealRecommendations(context);
+  }
+
+  /** Daily goals with auto-built context — used by HomeScreen */
+  async getDailyGoals(): Promise<{output: DailyGoalsOutput; engine: EngineType}> {
+    const context = await buildContext();
+    return this.generateDailyGoals(context);
   }
 
   // ── Reset (mirrors AIBrain.swift resetChat()) ─────────────────────────

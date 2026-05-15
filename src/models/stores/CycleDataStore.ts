@@ -16,10 +16,11 @@ export type CyclePhase = 'menstrual' | 'follicular' | 'ovulation' | 'luteal';
 
 export interface CyclePhaseInfo {
   phase: CyclePhase;
-  day: number; // current day within the cycle (1-based)
+  day: number;           // current day within the cycle (1-based)
   cycleLength: number;
   daysUntilNextPeriod: number;
   daysUntilOvulation?: number;
+  isLate?: boolean;      // cycle is overdue
 }
 
 // ── Period Logging ────────────────────────────────────────────────────────
@@ -178,24 +179,37 @@ function daysBetween(startStr: string, endStr: string): number {
   return Math.floor((end - start) / (1000 * 60 * 60 * 24));
 }
 
-/** Human-readable phase label for UI display */
-export function getPhaseName(phase: CyclePhase): string {
-  const names: Record<CyclePhase, string> = {
+/** Human-readable phase label (mirrors Phase.displayName in iOS) */
+export function getPhaseName(phase: string): string {
+  const names: Record<string, string> = {
     menstrual: 'Menstrual Phase',
     follicular: 'Follicular Phase',
     ovulation: 'Ovulation Phase',
     luteal: 'Luteal Phase',
+    unknown: 'Unknown Phase',
   };
-  return names[phase];
+  return names[phase] ?? phase;
 }
 
-/** Phase color from the app's theme (matches iOS CyclePhaseModel.swift) */
-export function getPhaseColor(phase: CyclePhase): string {
-  const colors: Record<CyclePhase, string> = {
-    menstrual: '#FFB0B0',
-    follicular: '#8CF4F2',
-    ovulation: '#FFEFA2',
-    luteal: '#DDBFFF',
+/** One-line motivational quote per phase (mirrors Phase.quote in iOS) */
+export function getPhaseQuote(phase: string): string {
+  const quotes: Record<string, string> = {
+    menstrual:  'Rest, reflect, and restore your energy.',
+    follicular: 'Your energy is rising — great time to start new things.',
+    ovulation:  'Peak energy and connection. Shine today.',
+    luteal:     'Wind down, nourish yourself, and prepare for renewal.',
+    unknown:    'Track your cycle to unlock personalised insights.',
   };
-  return colors[phase];
+  return quotes[phase] ?? quotes.unknown;
+}
+
+/** Phase color from the app\'s theme (matches iOS CyclePhaseModel.swift) */
+export function getPhaseColor(phase: string): string {
+  const colors: Record<string, string> = {
+    menstrual:  '#FFB0B0',
+    follicular: '#8CF4F2',
+    ovulation:  '#FFEFA2',
+    luteal:     '#DDBFFF',
+  };
+  return colors[phase] ?? '#FE7A96';
 }

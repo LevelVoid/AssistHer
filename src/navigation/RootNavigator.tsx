@@ -17,11 +17,12 @@ import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import {Colors} from '../theme';
 import {useAppStore} from '../stores/appStore';
 
-// ── Screens (placeholders for now — will be replaced with real screens) ──
+// ── Screens ───────────────────────────────────────────────────────────────
 import HomeScreen from '../screens/home/HomeScreen';
 import DietScreen from '../screens/diet/DietScreen';
 import WorkoutScreen from '../screens/workout/WorkoutScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
+import ChatbotScreen from '../screens/chat/ChatbotScreen';
 
 // ── Type definitions for navigation ──────────────────────────────────────
 export type RootStackParamList = {
@@ -61,11 +62,16 @@ export type WorkoutStackParamList = {
   WorkoutSummary: {workoutId: string};
 };
 
+export type ChatStackParamList = {
+  ChatMain: undefined;
+};
+
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const DietStackNav = createNativeStackNavigator<DietStackParamList>();
 const WorkoutStackNav = createNativeStackNavigator<WorkoutStackParamList>();
+const ChatStackNav = createNativeStackNavigator<ChatStackParamList>();
 
 // ── Stack navigators per tab ─────────────────────────────────────────────
 
@@ -120,6 +126,20 @@ function WorkoutStackScreen() {
   );
 }
 
+function ChatStackScreen() {
+  return (
+    <ChatStackNav.Navigator
+      screenOptions={{
+        headerShown: false, // ChatbotScreen has its own nav bar
+      }}>
+      <ChatStackNav.Screen
+        name="ChatMain"
+        component={ChatbotScreen}
+      />
+    </ChatStackNav.Navigator>
+  );
+}
+
 // ── Tab navigator (replaces UITabBarController) ──────────────────────────
 
 function MainTabs() {
@@ -164,6 +184,15 @@ function MainTabs() {
         options={{
           tabBarIcon: ({color, size}) => (
             <Icon name="dumbbell" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Chat"
+        component={ChatStackScreen}
+        options={{
+          tabBarIcon: ({color, size}) => (
+            <Icon name="chat-outline" size={size} color={color} />
           ),
         }}
       />

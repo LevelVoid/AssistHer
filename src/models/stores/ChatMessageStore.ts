@@ -77,3 +77,18 @@ async function pruneOldMessages(): Promise<void> {
     }
   });
 }
+
+// ── ChatbotScreen convenience aliases ────────────────────────────────────
+// Mirrors ChatPersistenceManager.shared.saveMessage / loadTodaysMessages.
+
+/** Save a message — alias used by ChatbotScreen */
+export const saveChatMessage = saveMessage;
+
+/** Load today's messages (all messages for now — could be date-filtered later) */
+export async function loadTodayMessages(): Promise<ChatMessage[]> {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const allMsgs = await getAllMessages();
+  // Filter to today's messages only (mirrors loadTodaysMessages in iOS)
+  return allMsgs.filter(m => new Date(m.sentAt).getTime() >= today.getTime());
+}

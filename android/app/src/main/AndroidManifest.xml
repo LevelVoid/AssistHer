@@ -2,6 +2,17 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!--
+      Health Connect permissions — replaces HealthKit purpose strings in iOS Info.plist.
+      Each data type requires its own <uses-permission> declaration.
+      Without these the Health Connect SDK will silently deny all reads.
+    -->
+    <uses-permission android:name="android.permission.health.READ_STEPS" />
+    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
+    <uses-permission android:name="android.permission.health.READ_SLEEP" />
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE" />
+    <uses-permission android:name="android.permission.health.READ_WEIGHT" />
+
     <application
       android:name=".MainApplication"
       android:label="@string/app_name"
@@ -11,6 +22,7 @@
       android:theme="@style/AppTheme"
       android:usesCleartextTraffic="${usesCleartextTraffic}"
       android:supportsRtl="true">
+
       <activity
         android:name=".MainActivity"
         android:label="@string/app_name"
@@ -23,5 +35,24 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent-filter>
       </activity>
+
+      <!--
+        Required by Health Connect SDK — this activity handles the "Manage permissions"
+        deep-link from inside the Health Connect app. Without it the permission flow
+        breaks on Android 14+ devices.
+        Mirrors: NSHealthShareUsageDescription / NSHealthUpdateUsageDescription in iOS Info.plist
+      -->
+      <activity-alias
+        android:name="ViewPermissionUsageActivity"
+        android:exported="true"
+        android:targetActivity=".MainActivity"
+        android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+        <intent-filter>
+          <action android:name="android.intent.action.VIEW_PERMISSION_USAGE" />
+          <category android:name="android.intent.category.HEALTH_PERMISSIONS" />
+        </intent-filter>
+      </activity-alias>
+
     </application>
 </manifest>
+

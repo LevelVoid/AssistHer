@@ -11,10 +11,8 @@
  */
 
 import {create} from 'zustand';
-import {MMKV} from 'react-native-mmkv';
+import {appStorage as storage} from '../services/storage/mmkv';
 
-// MMKV replaces UserDefaults — 30x faster than AsyncStorage
-const storage = new MMKV({id: 'adira-app-storage'});
 
 interface AppState {
   // ── Onboarding ───────────────────────────────────────────────────────

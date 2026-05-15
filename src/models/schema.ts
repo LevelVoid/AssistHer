@@ -23,7 +23,7 @@ export const schema = appSchema({
         {name: 'date_of_birth', type: 'string'}, // ISO date string
         {name: 'height_cm', type: 'number'},
         {name: 'weight_kg', type: 'number'},
-        {name: 'diet_pattern', type: 'string'}, // vegetarian, vegan, non-vegetarian, etc.
+        {name: 'diet_pattern', type: 'string'}, // balanced | highSugar | irregular | unsure
         {name: 'activity_level', type: 'string'}, // sedentary, light, moderate, active
         {name: 'pcos_phenotype', type: 'string'}, // A, B, C, D
         {name: 'created_at', type: 'number'}, // timestamp

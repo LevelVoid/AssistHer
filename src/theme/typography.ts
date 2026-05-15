@@ -68,4 +68,18 @@ export const Typography = {
     fontWeight: '600',
     letterSpacing: -0.41,
   } as TextStyle,
+
+  /** Subheading — toggle labels, skip text (iOS .subheadline) */
+  subhead: {
+    fontSize: 15,
+    fontWeight: '500',
+    letterSpacing: -0.24,
+  } as TextStyle,
+
+  /** Small captions — selection card descriptions (iOS .caption1) */
+  caption1: {
+    fontSize: 12,
+    fontWeight: '400',
+    letterSpacing: 0.0,
+  } as TextStyle,
 } as const;

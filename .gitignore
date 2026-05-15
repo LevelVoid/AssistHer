@@ -43,11 +43,6 @@ yarn-error.log
 
 # fastlane
 #
-# It is recommended to not store the screenshots in the git repo. Instead, use fastlane to re-generate the
-# screenshots whenever they are needed.
-# For more information about the recommended setup visit:
-# https://docs.fastlane.tools/best-practices/source-control/
-
 **/fastlane/report.xml
 **/fastlane/Preview.html
 **/fastlane/screenshots
@@ -73,3 +68,12 @@ yarn-error.log
 !.yarn/releases
 !.yarn/sdks
 !.yarn/versions
+
+# Secrets — mirrors Secrets.xcconfig gitignore in iOS project
+# Never commit real API keys
+src/config/env.ts
+
+# AI model files — GGUF binaries are large, store externally (HuggingFace / local)
+*.gguf
+*.bin
+android/app/src/main/assets/models/
