@@ -1,76 +1,422 @@
 /**
- * Diet screen — placeholder for Phase 2.
- * Will contain: macro tracker ring, food log list, meal recommendations.
- * Mirrors DietViewController.swift.
+ * DietScreen — full port of DietViewController.swift.
+ *
+ * 3 sections (mirrors the iOS UICollectionView compositional layout):
+ *   Section 0 → MacroRing (NutritionHeaderCollectionViewCell)
+ *   Section 1 → AI Meal Suggestions (FoodSuggestionsCollectionViewCell)
+ *   Section 2 → Today's Meals / empty state (MealLogsCollectionViewCell)
+ *
+ * Data: WatermelonDB via FoodLogStore + UserStore (GoalEngine)
+ * AI:   aiBrain.getMealRecommendations() → CloudModelEngine → Groq
  */
-import React from 'react';
-import {View, Text, StyleSheet, ScrollView} from 'react-native';
+
+import React, {useEffect, useState, useCallback, useRef} from 'react';
+import {
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
+  ActivityIndicator, Alert, Modal, TextInput, KeyboardAvoidingView,
+  Platform, RefreshControl, Pressable,
+} from 'react-native';
+import {SafeAreaView} from 'react-native-safe-area-context';
 import {Colors, Typography, Spacing} from '../../theme';
+import {MacroRing} from './MacroRing';
+import {aiBrain} from '../../services/ai/AIBrain';
+import {getTodayFoodLogs, logFood, deleteFood} from '../../models/stores/FoodLogStore';
+import {getUser} from '../../models/stores/UserStore';
+import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
+import type {MealRecommendationOutput, FoodCard} from '../../services/ai/CloudModelEngine';
 
-export default function DietScreen() {
+// ── GoalEngine (mirrors GoalEngine.generateGoals in TS) ──────────────────
+// These defaults are used when no user profile exists yet.
+const DEFAULT_GOALS = {calories: 1800, protein: 90, carbs: 180, fats: 60};
+
+async function getDietGoals() {
+  try {
+    const user = await getUser();
+    if (!user) return DEFAULT_GOALS;
+    // GoalEngine is inside UserStore — re-use the same calculation
+    const {generateGoals} = await import('../../models/stores/UserStore');
+    const goals = generateGoals(user as any);
+    return {
+      calories: Math.round(goals.diet.dailyCalories / 10) * 10,
+      protein:  Math.round(goals.diet.startingProteinGrams / 5) * 5,
+      carbs:    Math.round(goals.diet.startingCarbsGrams   / 5) * 5,
+      fats:     Math.round(goals.diet.startingFatsGrams    / 5) * 5,
+    };
+  } catch {
+    return DEFAULT_GOALS;
+  }
+}
+
+// ── Macro observation lines (mirrors computeObservationLines in iOS) ──────
+function getObservationLine(
+  protein: number, carbs: number, fats: number,
+  gP: number, gC: number, gF: number,
+): {obs: string; sub: string} {
+  const pGap = Math.max(0, gP - protein);
+  const cGap = Math.max(0, gC - carbs);
+  const fGap = Math.max(0, gF - fats);
+  if (pGap > 0) return {obs: `You're ${pGap}g short on protein today.`, sub: 'Add a high-protein meal to stay on track.'};
+  if (cGap > 0) return {obs: `You're ${cGap}g short on carbs today.`,   sub: 'Slow-release meals help maintain steady energy.'};
+  if (fGap > 0) return {obs: `You're ${fGap}g short on fats today.`,    sub: 'Healthy fats help support hormones and satiety.'};
+  return {obs: "You've hit all your macro goals today!", sub: 'Great job — keep up the balanced eating.'};
+}
+
+// ── Food Card (mirrors FoodSuggestionsCollectionViewCell row) ─────────────
+function FoodSuggestionCard({food, onLog}: {food: FoodCard; onLog: (f: FoodCard) => void}) {
+  const bgColor = food.colorHint === 'green' ? '#E8F5E9'
+    : food.colorHint === 'red' ? '#FFEBEE' : '#FFFDE7';
+  const tagColor = food.colorHint === 'green' ? '#4CAF50'
+    : food.colorHint === 'red' ? '#E53935' : '#F9A825';
+
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}>
-      <View style={styles.macroCard}>
-        <Text style={styles.cardTitle}>Today's Nutrition</Text>
-        <Text style={styles.placeholder}>Macro ring chart will appear here</Text>
+    <View style={[sug.card, {borderLeftColor: tagColor, borderLeftWidth: 3}]}>
+      <View style={sug.top}>
+        <Text style={sug.name} numberOfLines={1}>{food.name}</Text>
+        <View style={[sug.tag, {backgroundColor: bgColor}]}>
+          <Text style={[sug.tagText, {color: tagColor}]}>{food.impactTag}</Text>
+        </View>
       </View>
+      <Text style={sug.macro}>{food.primaryMacro} · {food.calories}</Text>
+      <Text style={sug.desc} numberOfLines={2}>{food.description}</Text>
+      <TouchableOpacity style={sug.logBtn} onPress={() => onLog(food)}>
+        <Text style={sug.logBtnText}>+ Log this meal</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
 
-      <View style={styles.sectionCard}>
-        <Text style={styles.cardTitle}>Meals Logged</Text>
-        <Text style={styles.placeholder}>Food log entries will appear here</Text>
-      </View>
+const sug = StyleSheet.create({
+  card: {backgroundColor: Colors.cardBackground, borderRadius: 14, padding: Spacing.md, marginBottom: Spacing.sm},
+  top: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4},
+  name: {...Typography.callout, color: Colors.textPrimary, fontWeight: '700', flex: 1},
+  tag: {borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 6},
+  tagText: {...Typography.caption1, fontWeight: '700'},
+  macro: {...Typography.caption1, color: Colors.textSecondary, marginBottom: 2},
+  desc: {...Typography.caption1, color: Colors.textTertiary, lineHeight: 16},
+  logBtn: {marginTop: Spacing.sm, alignSelf: 'flex-start'},
+  logBtnText: {...Typography.caption1, color: Colors.primary, fontWeight: '700'},
+});
 
-      <View style={styles.sectionCard}>
-        <Text style={styles.cardTitle}>Recommended for You</Text>
-        <Text style={styles.placeholder}>AI meal cards will appear here</Text>
+// ── Meal log row ──────────────────────────────────────────────────────────
+function MealRow({meal, onDelete}: {meal: any; onDelete: () => void}) {
+  return (
+    <Pressable
+      style={ml.row}
+      onLongPress={() => Alert.alert('Delete Meal', `Remove "${meal.name}"?`, [
+        {text: 'Cancel', style: 'cancel'},
+        {text: 'Delete', style: 'destructive', onPress: onDelete},
+      ])}>
+      <View style={ml.info}>
+        <Text style={ml.name} numberOfLines={1}>{meal.name}</Text>
+        <Text style={ml.macros}>
+          P {Math.round(meal.proteinContent)}g · C {Math.round(meal.carbsContent)}g · F {Math.round(meal.fatsContent)}g
+        </Text>
       </View>
-    </ScrollView>
+      <Text style={ml.cal}>{Math.round(meal.customCalories || 0)} kcal</Text>
+    </Pressable>
+  );
+}
+
+const ml = StyleSheet.create({
+  row: {
+    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
+    paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider,
+  },
+  info: {flex: 1, marginRight: Spacing.md},
+  name: {...Typography.callout, color: Colors.textPrimary, fontWeight: '600'},
+  macros: {...Typography.caption1, color: Colors.textTertiary, marginTop: 2},
+  cal: {...Typography.callout, color: Colors.primary, fontWeight: '700'},
+});
+
+// ── Add Meal Modal (inline quick-log) ─────────────────────────────────────
+function AddMealModal({visible, onClose, onAdd}: {
+  visible: boolean;
+  onClose: () => void;
+  onAdd: (m: {name: string; protein: number; carbs: number; fats: number; calories: number}) => void;
+}) {
+  const [name, setName] = useState('');
+  const [protein, setProtein] = useState('');
+  const [carbs, setCarbs] = useState('');
+  const [fats, setFats] = useState('');
+
+  const calories = Math.round((parseFloat(protein)||0)*4 + (parseFloat(carbs)||0)*4 + (parseFloat(fats)||0)*9);
+  const canAdd = name.trim().length > 0;
+
+  const reset = () => { setName(''); setProtein(''); setCarbs(''); setFats(''); };
+
+  const handleAdd = () => {
+    onAdd({
+      name: name.trim(),
+      protein: parseFloat(protein) || 0,
+      carbs: parseFloat(carbs) || 0,
+      fats: parseFloat(fats) || 0,
+      calories,
+    });
+    reset();
+    onClose();
+  };
+
+  return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+      <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <SafeAreaView style={am.root}>
+          <View style={am.header}>
+            <TouchableOpacity onPress={() => { reset(); onClose(); }}>
+              <Text style={am.cancel}>Cancel</Text>
+            </TouchableOpacity>
+            <Text style={am.title}>Log a Meal</Text>
+            <TouchableOpacity onPress={handleAdd} disabled={!canAdd}>
+              <Text style={[am.done, !canAdd && {opacity: 0.4}]}>Add</Text>
+            </TouchableOpacity>
+          </View>
+
+          <ScrollView contentContainerStyle={am.content}>
+            <Text style={am.label}>Meal name *</Text>
+            <TextInput style={am.input} placeholder="e.g. Dal Rice" placeholderTextColor={Colors.textTertiary}
+              value={name} onChangeText={setName} />
+
+            <Text style={am.label}>Protein (g)</Text>
+            <TextInput style={am.input} placeholder="0" placeholderTextColor={Colors.textTertiary}
+              keyboardType="decimal-pad" value={protein} onChangeText={setProtein} />
+
+            <Text style={am.label}>Carbs (g)</Text>
+            <TextInput style={am.input} placeholder="0" placeholderTextColor={Colors.textTertiary}
+              keyboardType="decimal-pad" value={carbs} onChangeText={setCarbs} />
+
+            <Text style={am.label}>Fats (g)</Text>
+            <TextInput style={am.input} placeholder="0" placeholderTextColor={Colors.textTertiary}
+              keyboardType="decimal-pad" value={fats} onChangeText={setFats} />
+
+            {calories > 0 && (
+              <View style={am.calRow}>
+                <Text style={am.calLabel}>Calculated calories</Text>
+                <Text style={am.calValue}>{calories} kcal</Text>
+              </View>
+            )}
+          </ScrollView>
+        </SafeAreaView>
+      </KeyboardAvoidingView>
+    </Modal>
+  );
+}
+
+const am = StyleSheet.create({
+  root: {flex: 1, backgroundColor: Colors.white},
+  header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md,
+    borderBottomWidth: 1, borderBottomColor: Colors.divider},
+  title: {...Typography.title3, color: Colors.textPrimary},
+  cancel: {...Typography.body, color: Colors.textSecondary},
+  done: {...Typography.body, color: Colors.primary, fontWeight: '700'},
+  content: {padding: Spacing.xl},
+  label: {...Typography.subhead, color: Colors.textSecondary, marginBottom: 6, marginTop: Spacing.md},
+  input: {
+    backgroundColor: Colors.primaryLight, borderRadius: 12, paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.md, ...Typography.body, color: Colors.textPrimary,
+    borderWidth: 1.5, borderColor: Colors.primaryBorder,
+  },
+  calRow: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    marginTop: Spacing.xl, padding: Spacing.lg, backgroundColor: Colors.primaryLight, borderRadius: 14},
+  calLabel: {...Typography.body, color: Colors.textSecondary},
+  calValue: {...Typography.title3, color: Colors.primary},
+});
+
+// ── Main DietScreen ───────────────────────────────────────────────────────
+export default function DietScreen() {
+  const [meals, setMeals] = useState<any[]>([]);
+  const [goals, setGoals] = useState(DEFAULT_GOALS);
+  const [mealOutput, setMealOutput] = useState<MealRecommendationOutput | null>(null);
+  const [mealLoading, setMealLoading] = useState(true);
+  const [showAddModal, setShowAddModal] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const lastMealCount = useRef(-1);
+
+  // Derived macro totals
+  const totals = meals.reduce(
+    (acc, m) => ({
+      calories: acc.calories + (m.customCalories || 0),
+      protein:  acc.protein  + (m.proteinContent || 0),
+      carbs:    acc.carbs    + (m.carbsContent   || 0),
+      fats:     acc.fats     + (m.fatsContent    || 0),
+    }),
+    {calories: 0, protein: 0, carbs: 0, fats: 0},
+  );
+
+  const loadData = useCallback(async () => {
+    const [todayMeals, dietGoals, ctx] = await Promise.all([
+      getTodayFoodLogs().catch(() => []),
+      getDietGoals(),
+      getOrCreateTodayContext().catch(() => null),
+    ]);
+    setMeals(todayMeals);
+    setGoals(dietGoals);
+    return todayMeals.length;
+  }, []);
+
+  const loadSuggestions = useCallback(async (mealCount: number) => {
+    // Only re-fetch AI suggestions when meal count changes (mirrors lastFoodLogCount check in iOS)
+    if (mealOutput && mealCount === lastMealCount.current) return;
+    lastMealCount.current = mealCount;
+    setMealLoading(true);
+    try {
+      const result = await aiBrain.getMealRecommendations();
+      setMealOutput(result.output);
+    } catch {
+      setMealOutput(null);
+    } finally {
+      setMealLoading(false);
+    }
+  }, [mealOutput]);
+
+  useEffect(() => {
+    loadData().then(count => loadSuggestions(count));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onRefresh = useCallback(async () => {
+    setRefreshing(true);
+    const count = await loadData();
+    lastMealCount.current = -1; // force suggestion refresh on pull-to-refresh
+    await loadSuggestions(count);
+    setRefreshing(false);
+  }, [loadData, loadSuggestions]);
+
+  const handleAddMeal = useCallback(async (m: {name: string; protein: number; carbs: number; fats: number; calories: number}) => {
+    try {
+      const ctx = await getOrCreateTodayContext();
+      await logFood(ctx.id, m.name, m.protein, m.carbs, m.fats, m.calories);
+      const count = await loadData();
+      lastMealCount.current = -1;
+      loadSuggestions(count);
+    } catch (e) {
+      Alert.alert('Error', 'Could not save the meal. Please try again.');
+    }
+  }, [loadData, loadSuggestions]);
+
+  const handleDeleteMeal = useCallback(async (id: string) => {
+    try {
+      await deleteFood(id);
+      const count = await loadData();
+      lastMealCount.current = -1;
+      loadSuggestions(count);
+    } catch {}
+  }, [loadData, loadSuggestions]);
+
+  const handleLogFromSuggestion = useCallback((food: FoodCard) => {
+    // Pre-fill values from AI suggestion — approximate macros from description
+    handleAddMeal({
+      name: food.name,
+      protein: 15, carbs: 30, fats: 10,  // placeholder — user can edit
+      calories: parseInt(food.calories?.replace(/\D/g, '') || '250', 10),
+    });
+  }, [handleAddMeal]);
+
+  const {obs, sub} = getObservationLine(
+    Math.round(totals.protein), Math.round(totals.carbs), Math.round(totals.fats),
+    goals.protein, goals.carbs, goals.fats,
+  );
+
+  const allGoalsMet = totals.protein >= goals.protein && totals.carbs >= goals.carbs && totals.fats >= goals.fats;
+
+  return (
+    <SafeAreaView style={styles.root} edges={['top']}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.content}
+        showsVerticalScrollIndicator={false}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}>
+
+        {/* Section 0: Macro ring */}
+        <MacroRing
+          calories={Math.round(totals.calories)} goalCalories={goals.calories}
+          protein={Math.round(totals.protein)}   goalProtein={goals.protein}
+          carbs={Math.round(totals.carbs)}        goalCarbs={goals.carbs}
+          fats={Math.round(totals.fats)}          goalFats={goals.fats}
+        />
+
+        {/* Section 1: AI Suggestions */}
+        <Text style={styles.sectionHeader}>Suggestions For Today</Text>
+        <View style={styles.sectionCard}>
+          <Text style={styles.obsLine}>{obs}</Text>
+          <Text style={styles.subObs}>{sub}</Text>
+
+          {mealLoading ? (
+            <View style={styles.loadingRow}>
+              <ActivityIndicator color={Colors.primary} size="small" />
+              <Text style={styles.loadingText}>Getting personalised suggestions…</Text>
+            </View>
+          ) : allGoalsMet ? (
+            <Text style={styles.goalsMetText}>🎉 All macro goals met! Great work today.</Text>
+          ) : mealOutput ? (
+            mealOutput.foods.map((food, i) => (
+              <FoodSuggestionCard key={i} food={food} onLog={handleLogFromSuggestion} />
+            ))
+          ) : (
+            <Text style={styles.errorText}>Could not load suggestions. Pull to refresh.</Text>
+          )}
+        </View>
+
+        {/* Section 2: Today's Meals */}
+        <Text style={styles.sectionHeader}>Today's Meals</Text>
+        <View style={styles.sectionCard}>
+          {meals.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.emptyEmoji}>🍽️</Text>
+              <Text style={styles.emptyText}>No meals logged yet today</Text>
+              <Text style={styles.emptySubText}>Tap + to log your first meal</Text>
+            </View>
+          ) : (
+            meals.map(m => (
+              <MealRow key={m.id} meal={m} onDelete={() => handleDeleteMeal(m.id)} />
+            ))
+          )}
+        </View>
+      </ScrollView>
+
+      {/* FAB — mirrors the pink capsule Add button in iOS */}
+      <TouchableOpacity style={styles.fab} onPress={() => setShowAddModal(true)} activeOpacity={0.85}>
+        <Text style={styles.fabText}>＋</Text>
+      </TouchableOpacity>
+
+      <AddMealModal
+        visible={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        onAdd={handleAddMeal}
+      />
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: Colors.primaryLight,
-  },
-  content: {
-    padding: Spacing.lg,
-    paddingBottom: 100,
-  },
-  macroCard: {
-    backgroundColor: Colors.cardBackground,
-    borderRadius: 16,
-    padding: Spacing.xl,
-    marginBottom: Spacing.lg,
-    alignItems: 'center',
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+  root: {flex: 1, backgroundColor: Colors.primaryLight},
+  scroll: {flex: 1},
+  content: {padding: Spacing.lg, paddingBottom: 100},
+  sectionHeader: {
+    ...Typography.title3, color: Colors.textPrimary,
+    marginBottom: Spacing.sm, marginTop: Spacing.xs,
   },
   sectionCard: {
-    backgroundColor: Colors.cardBackground,
-    borderRadius: 16,
-    padding: Spacing.lg,
-    marginBottom: Spacing.md,
-    shadowColor: '#000',
-    shadowOffset: {width: 0, height: 2},
-    shadowOpacity: 0.06,
-    shadowRadius: 8,
-    elevation: 2,
+    backgroundColor: Colors.cardBackground, borderRadius: 20, padding: Spacing.lg,
+    marginBottom: Spacing.lg,
+    shadowColor: '#000', shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
   },
-  cardTitle: {
-    ...Typography.title3,
-    color: Colors.textPrimary,
-    marginBottom: Spacing.sm,
+  obsLine: {...Typography.callout, color: Colors.textPrimary, fontWeight: '600', marginBottom: 4},
+  subObs: {...Typography.caption1, color: Colors.textSecondary, marginBottom: Spacing.md},
+  loadingRow: {flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: Spacing.md},
+  loadingText: {...Typography.caption1, color: Colors.textTertiary},
+  goalsMetText: {...Typography.callout, color: '#4CAF50', fontWeight: '600', textAlign: 'center', padding: Spacing.md},
+  errorText: {...Typography.caption1, color: Colors.textTertiary, textAlign: 'center', padding: Spacing.md},
+  emptyState: {alignItems: 'center', paddingVertical: Spacing.xl},
+  emptyEmoji: {fontSize: 36, marginBottom: 8},
+  emptyText: {...Typography.callout, color: Colors.textSecondary, fontWeight: '600'},
+  emptySubText: {...Typography.caption1, color: Colors.textTertiary, marginTop: 4},
+  fab: {
+    position: 'absolute', bottom: 28, right: 24,
+    width: 52, height: 52, borderRadius: 26,
+    backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center',
+    shadowColor: Colors.primary, shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.35, shadowRadius: 8, elevation: 6,
   },
-  placeholder: {
-    ...Typography.body,
-    color: Colors.textTertiary,
-    textAlign: 'center',
-    paddingVertical: Spacing.xl,
-  },
+  fabText: {color: Colors.white, fontSize: 26, lineHeight: 28},
 });

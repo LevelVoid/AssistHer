@@ -34,7 +34,7 @@ export interface MacroTotals {
  * Log a food entry for a given daily context.
  * Equivalent to inserting a CDFoodLog in DietViewController.swift.
  */
-export async function logFood(
+export async function logFoodEntry(
   dailyContextId: string,
   entry: FoodEntry,
 ): Promise<FoodLog> {
@@ -110,3 +110,52 @@ export async function deleteFoodLog(logId: string): Promise<void> {
     await record.destroyPermanently();
   });
 }
+
+// ── DietScreen convenience API ─────────────────────────────────────────
+// Mirrors FoodLogDataStore.todaysMeal from iOS.
+
+import {getOrCreateTodayContext} from './DailyContextStore';
+
+/** Get today's food logs as flat objects (DietScreen-friendly) */
+export async function getTodayFoodLogs() {
+  const ctx = await getOrCreateTodayContext();
+  const logs = await getFoodLogsForContext(ctx.id);
+  // Map WatermelonDB field names to iOS-compatible field names used by DietScreen
+  return logs.map(l => ({
+    id: l.id,
+    name: l.name,
+    proteinContent: l.proteinG,
+    carbsContent: l.carbsG,
+    fatsContent: l.fatsG,
+    customCalories: l.calories,
+    timeStamp: l.loggedAt,
+  }));
+}
+
+/**
+ * Simplified logFood signature used by DietScreen AddMealModal.
+ * Wraps the existing logFood function.
+ */
+export async function logFood(
+  ctxId: string,
+  name: string,
+  protein: number,
+  carbs: number,
+  fats: number,
+  calories: number,
+): Promise<FoodLog> {
+  return await database.write(async () =>
+    foodLogs.create(r => {
+      r.dailyContextId = ctxId;
+      r.name = name;
+      r.proteinG = protein;
+      r.carbsG = carbs;
+      r.fatsG = fats;
+      r.calories = calories;
+      r.loggedAt = new Date();
+    }),
+  );
+}
+
+/** Delete a food log by id — alias used by DietScreen */
+export const deleteFood = deleteFoodLog;
