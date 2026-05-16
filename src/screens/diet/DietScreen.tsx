@@ -23,6 +23,7 @@ import {aiBrain} from '../../services/ai/AIBrain';
 import {getTodayFoodLogs, logFood, deleteFood} from '../../models/stores/FoodLogStore';
 import {getUser} from '../../models/stores/UserStore';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
+import {foodListDataStore, FoodItem} from '../../models/stores/FoodListDataStore';
 import type {MealRecommendationOutput, FoodCard} from '../../services/ai/CloudModelEngine';
 
 // ── GoalEngine (mirrors GoalEngine.generateGoals in TS) ──────────────────
@@ -128,74 +129,80 @@ const ml = StyleSheet.create({
   cal: {...Typography.callout, color: Colors.primary, fontWeight: '700'},
 });
 
-// ── Add Meal Modal (inline quick-log) ─────────────────────────────────────
+// ── Add Meal Modal (Search Food Catalog) ─────────────────────────────────────
 function AddMealModal({visible, onClose, onAdd}: {
   visible: boolean;
   onClose: () => void;
   onAdd: (m: {name: string; protein: number; carbs: number; fats: number; calories: number}) => void;
 }) {
-  const [name, setName] = useState('');
-  const [protein, setProtein] = useState('');
-  const [carbs, setCarbs] = useState('');
-  const [fats, setFats] = useState('');
+  const [query, setQuery] = useState('');
+  const [results, setResults] = useState<FoodItem[]>([]);
 
-  const calories = Math.round((parseFloat(protein)||0)*4 + (parseFloat(carbs)||0)*4 + (parseFloat(fats)||0)*9);
-  const canAdd = name.trim().length > 0;
+  useEffect(() => {
+    if (visible) {
+      setQuery('');
+      setResults(foodListDataStore.searchFoodItems(''));
+    }
+  }, [visible]);
 
-  const reset = () => { setName(''); setProtein(''); setCarbs(''); setFats(''); };
-
-  const handleAdd = () => {
-    onAdd({
-      name: name.trim(),
-      protein: parseFloat(protein) || 0,
-      carbs: parseFloat(carbs) || 0,
-      fats: parseFloat(fats) || 0,
-      calories,
-    });
-    reset();
-    onClose();
+  const handleSearch = (text: string) => {
+    setQuery(text);
+    setResults(foodListDataStore.searchFoodItems(text));
   };
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
-      <KeyboardAvoidingView style={{flex: 1}} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <SafeAreaView style={am.root}>
-          <View style={am.header}>
-            <TouchableOpacity onPress={() => { reset(); onClose(); }}>
-              <Text style={am.cancel}>Cancel</Text>
-            </TouchableOpacity>
-            <Text style={am.title}>Log a Meal</Text>
-            <TouchableOpacity onPress={handleAdd} disabled={!canAdd}>
-              <Text style={[am.done, !canAdd && {opacity: 0.4}]}>Add</Text>
-            </TouchableOpacity>
-          </View>
+      <SafeAreaView style={am.root}>
+        <View style={am.header}>
+          <TouchableOpacity onPress={onClose}>
+            <Text style={am.cancel}>Cancel</Text>
+          </TouchableOpacity>
+          <Text style={am.title}>Search Food</Text>
+          <View style={{width: 40}} />
+        </View>
 
-          <ScrollView contentContainerStyle={am.content}>
-            <Text style={am.label}>Meal name *</Text>
-            <TextInput style={am.input} placeholder="e.g. Dal Rice" placeholderTextColor={Colors.textTertiary}
-              value={name} onChangeText={setName} />
+        <View style={am.searchContainer}>
+          <TextInput 
+            style={am.input} 
+            placeholder="Search for food..." 
+            placeholderTextColor={Colors.textTertiary}
+            value={query} 
+            onChangeText={handleSearch} 
+            autoFocus
+          />
+        </View>
 
-            <Text style={am.label}>Protein (g)</Text>
-            <TextInput style={am.input} placeholder="0" placeholderTextColor={Colors.textTertiary}
-              keyboardType="decimal-pad" value={protein} onChangeText={setProtein} />
-
-            <Text style={am.label}>Carbs (g)</Text>
-            <TextInput style={am.input} placeholder="0" placeholderTextColor={Colors.textTertiary}
-              keyboardType="decimal-pad" value={carbs} onChangeText={setCarbs} />
-
-            <Text style={am.label}>Fats (g)</Text>
-            <TextInput style={am.input} placeholder="0" placeholderTextColor={Colors.textTertiary}
-              keyboardType="decimal-pad" value={fats} onChangeText={setFats} />
-
-            {calories > 0 && (
-              <View style={am.calRow}>
-                <Text style={am.calLabel}>Calculated calories</Text>
-                <Text style={am.calValue}>{calories} kcal</Text>
+        <ScrollView contentContainerStyle={am.content}>
+          {results.map((item, idx) => (
+            <TouchableOpacity 
+              key={idx} 
+              style={am.resultRow}
+              onPress={() => {
+                onAdd({
+                  name: item.name,
+                  protein: item.protein,
+                  carbs: item.carbs,
+                  fats: item.fat,
+                  calories: item.calories
+                });
+                onClose();
+              }}
+            >
+              <View style={am.resultInfo}>
+                <Text style={am.resultName}>{item.name}</Text>
+                <Text style={am.resultMacros}>
+                  {item.calories} kcal · P: {item.protein}g · C: {item.carbs}g · F: {item.fat}g
+                </Text>
+                <Text style={am.resultServing}>{item.servingSize} {item.unit}</Text>
               </View>
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </KeyboardAvoidingView>
+              <Text style={am.addText}>+</Text>
+            </TouchableOpacity>
+          ))}
+          {results.length === 0 && (
+             <Text style={am.noResults}>No food found for "{query}"</Text>
+          )}
+        </ScrollView>
+      </SafeAreaView>
     </Modal>
   );
 }
@@ -207,18 +214,22 @@ const am = StyleSheet.create({
     borderBottomWidth: 1, borderBottomColor: Colors.divider},
   title: {...Typography.title3, color: Colors.textPrimary},
   cancel: {...Typography.body, color: Colors.textSecondary},
-  done: {...Typography.body, color: Colors.primary, fontWeight: '700'},
-  content: {padding: Spacing.xl},
-  label: {...Typography.subhead, color: Colors.textSecondary, marginBottom: 6, marginTop: Spacing.md},
+  searchContainer: {padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: Colors.divider},
   input: {
     backgroundColor: Colors.primaryLight, borderRadius: 12, paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md, ...Typography.body, color: Colors.textPrimary,
-    borderWidth: 1.5, borderColor: Colors.primaryBorder,
   },
-  calRow: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    marginTop: Spacing.xl, padding: Spacing.lg, backgroundColor: Colors.primaryLight, borderRadius: 14},
-  calLabel: {...Typography.body, color: Colors.textSecondary},
-  calValue: {...Typography.title3, color: Colors.primary},
+  content: {paddingBottom: 40},
+  resultRow: {
+    flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
+    padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: Colors.divider
+  },
+  resultInfo: {flex: 1},
+  resultName: {...Typography.callout, color: Colors.textPrimary, fontWeight: '600'},
+  resultMacros: {...Typography.caption1, color: Colors.primary, marginTop: 4},
+  resultServing: {...Typography.caption1, color: Colors.textTertiary, marginTop: 2},
+  addText: {fontSize: 24, color: Colors.primary, fontWeight: '300'},
+  noResults: {...Typography.body, color: Colors.textTertiary, textAlign: 'center', marginTop: Spacing.xl}
 });
 
 // ── Main DietScreen ───────────────────────────────────────────────────────

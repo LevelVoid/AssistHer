@@ -21,9 +21,9 @@ import {
   ActivityIndicator,
   Modal,
   TextInput,
-  Platform,
+  Image,
+  FlatList,
   RefreshControl,
-  Pressable,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
@@ -33,6 +33,9 @@ import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 import {getUser} from '../../models/stores/UserStore';
 import {aiBrain} from '../../services/ai/AIBrain';
 import type {GoalCard} from '../../services/ai/CloudModelEngine';
+import {ALL_SIGNALS, PCOSSignal} from '../../models/stores/SignalDataStore';
+import {SignalDetailScreen} from './SignalDetailScreen';
+import {ImageMap} from '../../assets/images/ImageMap';
 
 // ── Phase colour map (mirrors Phase+UIColor extension in iOS) ─────────────
 const PHASE_COLORS: Record<string, string> = {
@@ -53,17 +56,15 @@ function categoryColor(category: string): string {
   return Colors.primary;
 }
 
-// ── Symptom chips ─────────────────────────────────────────────────────────
-const COMMON_SYMPTOMS = [
-  {label: 'Cramps', category: 'pain'},
-  {label: 'Bloating', category: 'digestive'},
-  {label: 'Fatigue', category: 'energy'},
-  {label: 'Mood swings', category: 'mood'},
-  {label: 'Acne', category: 'skin'},
-  {label: 'Headache', category: 'pain'},
-  {label: 'Cravings', category: 'appetite'},
-  {label: 'Breast pain', category: 'pain'},
+// ── Signal cards (from iOS SignalDataStore) ───────────────────────────────
+// Show only the core subset that has dedicated signal entries
+const FEATURED_SIGNAL_NAMES = [
+  'Acne', 'Cramps', 'Fatigue', 'Mood Swings', 'Hirsutism',
+  'Hair Loss', 'Darkening', 'Bloating', 'Anxiety', 'Depressed',
 ];
+const FEATURED_SIGNALS = ALL_SIGNALS.filter(s =>
+  FEATURED_SIGNAL_NAMES.includes(s.symptomName)
+);
 
 // ── Sub-components ────────────────────────────────────────────────────────
 
@@ -145,18 +146,28 @@ function CycleHeader({
   );
 }
 
-/** Quick symptom chip row */
-function SymptomChips({onSymptomLog}: {onSymptomLog: (name: string, category: string) => void}) {
+/** Signal Cards with illustrations — mirrors iOS SymptomLoggerViewController */
+function SignalCards({
+  onSignalPress,
+  onSymptomLog,
+}: {
+  onSignalPress: (signal: PCOSSignal) => void;
+  onSymptomLog: (name: string) => void;
+}) {
   const [logged, setLogged] = useState<Set<string>>(new Set());
 
-  const toggle = (label: string, category: string) => {
+  const handlePress = (signal: PCOSSignal) => {
+    onSignalPress(signal);
+  };
+
+  const handleLog = (signal: PCOSSignal) => {
     setLogged(prev => {
       const next = new Set(prev);
-      if (next.has(label)) {
-        next.delete(label);
+      if (next.has(signal.symptomName)) {
+        next.delete(signal.symptomName);
       } else {
-        next.add(label);
-        onSymptomLog(label, category);
+        next.add(signal.symptomName);
+        onSymptomLog(signal.symptomName);
       }
       return next;
     });
@@ -165,22 +176,54 @@ function SymptomChips({onSymptomLog}: {onSymptomLog: (name: string, category: st
   return (
     <View style={styles.sectionCard}>
       <Text style={styles.sectionTitle}>Today's Signals</Text>
-      <Text style={styles.sectionSubtitle}>Tap to log a symptom</Text>
-      <View style={styles.chipRow}>
-        {COMMON_SYMPTOMS.map(s => (
-          <TouchableOpacity
-            key={s.label}
-            style={[styles.chip, logged.has(s.label) && styles.chipSelected]}
-            onPress={() => toggle(s.label, s.category)}>
-            <Text style={[styles.chipText, logged.has(s.label) && styles.chipTextSelected]}>
-              {s.label}
-            </Text>
-          </TouchableOpacity>
-        ))}
-      </View>
+      <Text style={styles.sectionSubtitle}>Tap to learn more · Hold to log</Text>
+      <FlatList
+        data={FEATURED_SIGNALS}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={s => s.symptomName}
+        contentContainerStyle={sc.listContent}
+        renderItem={({item: signal}) => {
+          const imgKey = signal.illustration?.replace(/ /g, '_');
+          const imgSrc = imgKey && ImageMap[imgKey] ? ImageMap[imgKey] : null;
+          const isLogged = logged.has(signal.symptomName);
+          return (
+            <TouchableOpacity
+              style={[sc.card, isLogged && sc.cardLogged]}
+              onPress={() => handlePress(signal)}
+              onLongPress={() => handleLog(signal)}
+              activeOpacity={0.8}>
+              {imgSrc
+                ? <Image source={imgSrc} style={sc.img} resizeMode="contain" />
+                : <View style={sc.imgPlaceholder}><Text style={sc.imgEmoji}>💊</Text></View>}
+              <Text style={sc.label} numberOfLines={1}>{signal.symptomName}</Text>
+              {isLogged && <View style={sc.loggedBadge}><Text style={sc.loggedText}>✓</Text></View>}
+            </TouchableOpacity>
+          );
+        }}
+      />
     </View>
   );
 }
+
+const sc = StyleSheet.create({
+  listContent: {paddingBottom: 4, gap: 10},
+  card: {
+    width: 88, alignItems: 'center', backgroundColor: Colors.primaryLight,
+    borderRadius: 16, padding: Spacing.sm, borderWidth: 1.5, borderColor: Colors.primaryBorder,
+  },
+  cardLogged: {borderColor: Colors.primary, backgroundColor: `${Colors.primary}12`},
+  img: {width: 58, height: 58, marginBottom: 6},
+  imgPlaceholder: {width: 58, height: 58, borderRadius: 10, backgroundColor: Colors.divider,
+    alignItems: 'center', justifyContent: 'center', marginBottom: 6},
+  imgEmoji: {fontSize: 28},
+  label: {...Typography.caption1, color: Colors.textSecondary, fontWeight: '600', textAlign: 'center'},
+  loggedBadge: {
+    position: 'absolute', top: 6, right: 6, width: 18, height: 18, borderRadius: 9,
+    backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center',
+  },
+  loggedText: {color: Colors.white, fontSize: 10, fontWeight: '700'},
+});
 
 /** Quick action buttons — Diet, Workout, Sleep, Chat */
 function QuickActions({navigation}: {navigation: any}) {
@@ -336,6 +379,7 @@ export default function HomeScreen() {
   const [goals, setGoals] = useState<GoalCard[]>([]);
   const [goalsLoading, setGoalsLoading] = useState(true);
   const [showLogPeriodModal, setShowLogPeriodModal] = useState(false);
+  const [selectedSignal, setSelectedSignal] = useState<PCOSSignal | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [userName, setUserName] = useState('');
 
@@ -386,12 +430,11 @@ export default function HomeScreen() {
     setRefreshing(false);
   }, [loadData, loadGoals]);
 
-  const handleSymptomLog = useCallback(async (name: string, category: string) => {
-    // Write to WatermelonDB via SymptomLogStore
+  const handleSymptomLog = useCallback(async (name: string) => {
     try {
       const {logSymptom} = await import('../../models/stores/SymptomLogStore');
       const ctx = await getOrCreateTodayContext();
-      await logSymptom(ctx.id, name, category as any);
+      await logSymptom(ctx.id, name, 'other' as any);
     } catch (e) {
       console.warn('[HomeScreen] logSymptom error:', e);
     }
@@ -439,8 +482,11 @@ export default function HomeScreen() {
           onLogPeriod={() => setShowLogPeriodModal(true)}
         />
 
-        {/* Symptom chips */}
-        <SymptomChips onSymptomLog={handleSymptomLog} />
+        {/* Signal cards with illustrations */}
+        <SignalCards
+          onSignalPress={signal => setSelectedSignal(signal)}
+          onSymptomLog={handleSymptomLog}
+        />
 
         {/* Quick actions */}
         <QuickActions navigation={navigation} />
@@ -456,6 +502,20 @@ export default function HomeScreen() {
         onClose={() => setShowLogPeriodModal(false)}
         onSave={handleLogPeriod}
       />
+
+      {/* Signal Detail Modal */}
+      <Modal
+        visible={!!selectedSignal}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setSelectedSignal(null)}>
+        {selectedSignal && (
+          <SignalDetailScreen
+            signal={selectedSignal}
+            onClose={() => setSelectedSignal(null)}
+          />
+        )}
+      </Modal>
     </SafeAreaView>
   );
 }

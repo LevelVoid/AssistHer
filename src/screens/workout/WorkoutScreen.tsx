@@ -22,6 +22,9 @@ import {getUser} from '../../models/stores/UserStore';
 import {generateGoals} from '../../models/stores/UserStore';
 import {syncTodayHealthData} from '../../services/health/HealthConnectService';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
+import {getExercise} from '../../models/stores/ExerciseDataStore';
+import {ImageMap} from '../../assets/images/ImageMap';
+import {Image} from 'react-native';
 
 // ── Routine type ──────────────────────────────────────────────────────────
 type RoutinePhase = 'menstrual' | 'follicular' | 'ovulation' | 'luteal' | 'unknown';
@@ -191,12 +194,24 @@ function RoutineDetailModal({routine, onClose}: {routine: ExploreRoutine | null;
           <Text style={rd.meta}>⏱ {routine.durationMin} min · {routine.exercises.length} exercises</Text>
           <Text style={rd.desc}>{routine.description}</Text>
           <Text style={rd.sectionTitle}>Exercises</Text>
-          {routine.exercises.map((ex, i) => (
-            <View key={i} style={rd.exRow}>
-              <View style={rd.exNum}><Text style={rd.exNumText}>{i + 1}</Text></View>
-              <Text style={rd.exName}>{ex}</Text>
-            </View>
-          ))}
+          {routine.exercises.map((exName, i) => {
+            const ex = getExercise(exName);
+            const imageKey = ex?.image ? ex.image.replace(/ /g, '_') : null;
+            const imgSrc = imageKey && ImageMap[imageKey] ? ImageMap[imageKey] : null;
+            return (
+              <View key={i} style={rd.exRow}>
+                {imgSrc ? (
+                  <Image source={imgSrc} style={rd.exImage} resizeMode="contain" />
+                ) : (
+                  <View style={rd.exNum}><Text style={rd.exNumText}>{i + 1}</Text></View>
+                )}
+                <View style={rd.exInfo}>
+                  <Text style={rd.exName}>{exName}</Text>
+                  {ex && <Text style={rd.exDesc} numberOfLines={3}>{ex.instructions}</Text>}
+                </View>
+              </View>
+            );
+          })}
           <TouchableOpacity style={rd.startBtn} onPress={onClose}>
             <Text style={rd.startBtnText}>Start Workout 🏃</Text>
           </TouchableOpacity>
@@ -220,10 +235,13 @@ const rd = StyleSheet.create({
   sectionTitle: {...Typography.title3, color: Colors.textPrimary, marginBottom: Spacing.md},
   exRow: {flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.sm,
     borderBottomWidth: 1, borderBottomColor: Colors.divider},
-  exNum: {width: 28, height: 28, borderRadius: 14, backgroundColor: Colors.primary,
+  exImage: {width: 60, height: 60, borderRadius: 8, marginRight: Spacing.md, backgroundColor: Colors.primaryLight},
+  exNum: {width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primary,
     alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md},
-  exNumText: {color: Colors.white, fontWeight: '700', fontSize: 13},
-  exName: {...Typography.callout, color: Colors.textPrimary},
+  exNumText: {color: Colors.white, fontWeight: '700', fontSize: 16},
+  exInfo: {flex: 1},
+  exName: {...Typography.callout, color: Colors.textPrimary, fontWeight: '600', marginBottom: 2},
+  exDesc: {...Typography.caption1, color: Colors.textSecondary, lineHeight: 16},
   startBtn: {marginTop: Spacing.xl, backgroundColor: Colors.primary, borderRadius: 16,
     paddingVertical: Spacing.lg, alignItems: 'center',
     shadowColor: Colors.primary, shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4},

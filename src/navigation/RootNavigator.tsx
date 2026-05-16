@@ -23,6 +23,7 @@ import DietScreen from '../screens/diet/DietScreen';
 import WorkoutScreen from '../screens/workout/WorkoutScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import ChatbotScreen from '../screens/chat/ChatbotScreen';
+import ProfileScreen from '../screens/profile/ProfileScreen';
 
 // ── Type definitions for navigation ──────────────────────────────────────
 export type RootStackParamList = {
@@ -40,6 +41,10 @@ export type HomeStackParamList = {
   SleepReport: undefined;
   CycleReport: undefined;
   SignalDetail: {signalId: string};
+};
+
+export type ProfileStackParamList = {
+  ProfileMain: undefined;
 };
 
 export type DietStackParamList = {
@@ -72,6 +77,7 @@ const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const DietStackNav = createNativeStackNavigator<DietStackParamList>();
 const WorkoutStackNav = createNativeStackNavigator<WorkoutStackParamList>();
 const ChatStackNav = createNativeStackNavigator<ChatStackParamList>();
+const ProfileStackNav = createNativeStackNavigator<ProfileStackParamList>();
 
 // ── Stack navigators per tab ─────────────────────────────────────────────
 
@@ -88,7 +94,29 @@ function HomeStackScreen() {
         component={HomeScreen}
         options={{headerTitle: ''}}
       />
+      <HomeStack.Screen
+        name="Profile"
+        component={ProfileScreen}
+        options={{headerTitle: 'Health Details'}}
+      />
     </HomeStack.Navigator>
+  );
+}
+
+function ProfileStackScreen() {
+  return (
+    <ProfileStackNav.Navigator
+      screenOptions={{
+        headerStyle: {backgroundColor: Colors.primaryLight},
+        headerTintColor: Colors.textPrimary,
+        headerShadowVisible: false,
+      }}>
+      <ProfileStackNav.Screen
+        name="ProfileMain"
+        component={ProfileScreen}
+        options={{headerTitle: 'Profile'}}
+      />
+    </ProfileStackNav.Navigator>
   );
 }
 
@@ -193,6 +221,15 @@ function MainTabs() {
         options={{
           tabBarIcon: ({color, size}) => (
             <Icon name="chat-outline" size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={ProfileStackScreen}
+        options={{
+          tabBarIcon: ({color, size}) => (
+            <Icon name="account-circle-outline" size={size} color={color} />
           ),
         }}
       />

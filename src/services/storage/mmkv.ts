@@ -11,9 +11,7 @@
  * create a single UserDefaults.standard reference and pass it around.
  */
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const MMKVModule = require('react-native-mmkv');
-const MMKVClass = MMKVModule.MMKV ?? MMKVModule.default;
+import { createMMKV } from 'react-native-mmkv';
 
 export interface KVStorage {
   getBoolean(key: string): boolean | undefined;
@@ -28,7 +26,14 @@ export interface KVStorage {
  * Each instance maps to a separate SQLite file — like separate UserDefaults suites in iOS.
  */
 export function createStorage(id: string): KVStorage {
-  return new MMKVClass({id});
+  const instance = createMMKV({id});
+  return {
+    getBoolean: (key) => instance.getBoolean(key),
+    getString: (key) => instance.getString(key),
+    getNumber: (key) => instance.getNumber(key),
+    set: (key, value) => instance.set(key, value as any),
+    delete: (key) => instance.remove(key),
+  };
 }
 
 /** App-level storage singleton — replaces UserDefaults.standard */
