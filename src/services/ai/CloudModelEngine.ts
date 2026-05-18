@@ -228,13 +228,27 @@ export function parseGoalsJSON(raw: string): DailyGoalsOutput {
 
 function stripMarkdownFences(raw: string): string {
   let clean = raw.trim();
-  if (clean.startsWith('```')) {
-    const lines = clean.split('\n');
-    lines.shift(); // remove opening ```json
-    if (lines[lines.length - 1].trim() === '```') {
-      lines.pop(); // remove closing ```
+  
+  // Regex to extract the first full JSON object or array
+  const jsonMatch = clean.match(/\{(?:[^{}]|(?:\{[^{}]*\}))*\}/s) || clean.match(/\[.*\]/s);
+  
+  if (jsonMatch) {
+    // If we found something that looks like JSON brackets, extract it
+    clean = jsonMatch[0];
+  } else {
+    // Fallback manual strip
+    if (clean.startsWith('```')) {
+      const lines = clean.split('\n');
+      lines.shift(); // remove opening ```json
+      if (lines[lines.length - 1].trim() === '```') {
+        lines.pop(); // remove closing ```
+      }
+      clean = lines.join('\n').trim();
     }
-    clean = lines.join('\n').trim();
   }
+  
+  // Remove trailing commas before closing braces (common LLM mistake)
+  clean = clean.replace(/,\s*([\]}])/g, '$1');
+  
   return clean;
 }

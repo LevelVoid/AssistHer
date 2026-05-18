@@ -25,6 +25,7 @@ import {getUser} from '../../models/stores/UserStore';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 import {foodListDataStore, FoodItem} from '../../models/stores/FoodListDataStore';
 import type {MealRecommendationOutput, FoodCard} from '../../services/ai/CloudModelEngine';
+import { Plus, Utensils, PartyPopper } from 'lucide-react-native';
 
 // ── GoalEngine (mirrors GoalEngine.generateGoals in TS) ──────────────────
 // These defaults are used when no user profile exists yet.
@@ -80,7 +81,8 @@ function FoodSuggestionCard({food, onLog}: {food: FoodCard; onLog: (f: FoodCard)
       <Text style={sug.macro}>{food.primaryMacro} · {food.calories}</Text>
       <Text style={sug.desc} numberOfLines={2}>{food.description}</Text>
       <TouchableOpacity style={sug.logBtn} onPress={() => onLog(food)}>
-        <Text style={sug.logBtnText}>+ Log this meal</Text>
+        <Plus size={14} color={Colors.primary} style={{marginRight: 4}} />
+        <Text style={sug.logBtnText}>Log this meal</Text>
       </TouchableOpacity>
     </View>
   );
@@ -94,7 +96,7 @@ const sug = StyleSheet.create({
   tagText: {...Typography.caption1, fontWeight: '700'},
   macro: {...Typography.caption1, color: Colors.textSecondary, marginBottom: 2},
   desc: {...Typography.caption1, color: Colors.textTertiary, lineHeight: 16},
-  logBtn: {marginTop: Spacing.sm, alignSelf: 'flex-start'},
+  logBtn: {marginTop: Spacing.sm, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center'},
   logBtnText: {...Typography.caption1, color: Colors.primary, fontWeight: '700'},
 });
 
@@ -171,7 +173,7 @@ function AddMealModal({visible, onClose, onAdd}: {
         </Text>
         <Text style={am.resultServing}>{item.servingSize} {item.unit}</Text>
       </View>
-      <Text style={am.addText}>+</Text>
+      <Plus color={Colors.primary} size={20} />
     </TouchableOpacity>
   ), [onAdd, onClose]);
 
@@ -237,7 +239,6 @@ const am = StyleSheet.create({
   resultName: {...Typography.callout, color: Colors.textPrimary, fontWeight: '600'},
   resultMacros: {...Typography.caption1, color: Colors.primary, marginTop: 4},
   resultServing: {...Typography.caption1, color: Colors.textTertiary, marginTop: 2},
-  addText: {fontSize: 24, color: Colors.primary, fontWeight: '300'},
   noResults: {...Typography.body, color: Colors.textTertiary, textAlign: 'center', marginTop: Spacing.xl}
 });
 
@@ -382,7 +383,10 @@ export default function DietScreen() {
               <Text style={styles.loadingText}>Getting personalised suggestions…</Text>
             </View>
           ) : allGoalsMet ? (
-            <Text style={styles.goalsMetText}>🎉 All macro goals met! Great work today.</Text>
+            <View style={{flexDirection: 'row', alignItems: 'center', justifyContent: 'center', padding: Spacing.md}}>
+              <PartyPopper color="#4CAF50" size={20} style={{marginRight: 8}} />
+              <Text style={styles.goalsMetText}>All macro goals met! Great work today.</Text>
+            </View>
           ) : mealOutput ? (
             mealOutput.foods.map((food, i) => (
               <FoodSuggestionCard key={i} food={food} onLog={handleLogFromSuggestion} />
@@ -397,7 +401,9 @@ export default function DietScreen() {
         <View style={styles.sectionCard}>
           {meals.length === 0 ? (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyEmoji}>🍽️</Text>
+              <View style={styles.emptyIconWrap}>
+                <Utensils color={Colors.textTertiary} size={32} />
+              </View>
               <Text style={styles.emptyText}>No meals logged yet today</Text>
               <Text style={styles.emptySubText}>Tap + to log your first meal</Text>
             </View>
@@ -411,7 +417,7 @@ export default function DietScreen() {
 
       {/* FAB — mirrors the pink capsule Add button in iOS */}
       <TouchableOpacity style={styles.fab} onPress={() => setShowAddModal(true)} activeOpacity={0.85}>
-        <Text style={styles.fabText}>＋</Text>
+        <Plus color={Colors.white} size={28} />
       </TouchableOpacity>
 
       <AddMealModal
@@ -441,10 +447,10 @@ const styles = StyleSheet.create({
   subObs: {...Typography.caption1, color: Colors.textSecondary, marginBottom: Spacing.md},
   loadingRow: {flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: Spacing.md},
   loadingText: {...Typography.caption1, color: Colors.textTertiary},
-  goalsMetText: {...Typography.callout, color: '#4CAF50', fontWeight: '600', textAlign: 'center', padding: Spacing.md},
+  goalsMetText: {...Typography.callout, color: '#4CAF50', fontWeight: '600'},
   errorText: {...Typography.caption1, color: Colors.textTertiary, textAlign: 'center', padding: Spacing.md},
   emptyState: {alignItems: 'center', paddingVertical: Spacing.xl},
-  emptyEmoji: {fontSize: 36, marginBottom: 8},
+  emptyIconWrap: {width: 64, height: 64, borderRadius: 32, backgroundColor: Colors.divider, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.md},
   emptyText: {...Typography.callout, color: Colors.textSecondary, fontWeight: '600'},
   emptySubText: {...Typography.caption1, color: Colors.textTertiary, marginTop: 4},
   fab: {
@@ -454,5 +460,4 @@ const styles = StyleSheet.create({
     shadowColor: Colors.primary, shadowOffset: {width: 0, height: 4},
     shadowOpacity: 0.35, shadowRadius: 8, elevation: 6,
   },
-  fabText: {color: Colors.white, fontSize: 26, lineHeight: 28},
 });

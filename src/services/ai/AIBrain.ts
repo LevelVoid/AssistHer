@@ -40,11 +40,10 @@ class AIBrain {
   private static instance: AIBrain;
 
   private cloudEngine: CloudModelEngine;
-  // Cloud chat history — maintains conversation across turns
-  private cloudChatHistory: ChatMessage[] = [];
-
-  // On-device Gemma engine (llama.rn)
   private localEngine: LocalModelEngine | null = null;
+  private cloudChatHistory: ChatMessage[] = [];
+  
+  private initPromise: Promise<void> | null = null;
 
   private constructor(groqApiKey: string) {
     this.cloudEngine = new CloudModelEngine(groqApiKey);
@@ -72,17 +71,30 @@ class AIBrain {
    * Called once at startup — silent failure routes to cloud.
    */
   async tryInitLocalModel(): Promise<void> {
-    try {
-      const downloaded = await modelDownloadService.isModelDownloaded();
-      if (!downloaded) return;
-      const engine = new LocalModelEngine(MODEL_PATH);
-      await engine.load();
-      this.localEngine = engine;
-      console.log('[AIBrain] Local Gemma engine ready ✓');
-    } catch (e) {
-      console.warn('[AIBrain] Local model init failed, using cloud:', e);
-      this.localEngine = null;
+    if (this.localEngine && this.localEngine.isLoaded) {
+      return; // Already loaded in memory!
     }
+    if (this.initPromise) {
+      return this.initPromise; // Wait for the ongoing initialization
+    }
+    
+    this.initPromise = (async () => {
+      try {
+        const downloaded = await modelDownloadService.isModelDownloaded();
+        if (!downloaded) return;
+        const engine = new LocalModelEngine(MODEL_PATH);
+        await engine.load();
+        this.localEngine = engine;
+        console.log('[AIBrain] Local Gemma engine ready ✓');
+      } catch (e) {
+        console.warn('[AIBrain] Local model init failed:', e);
+        this.localEngine = null;
+      } finally {
+        this.initPromise = null;
+      }
+    })();
+    
+    return this.initPromise;
   }
 
   get activeEngine(): EngineType {
@@ -149,32 +161,15 @@ User: ${text}`;
 
     // ── 3. Local Gemma path ───────────────────────────────────────────────
     if (this.localModelAvailable) {
-      try {
-        const reply = await this.localEngine!.chat(
-          CHAT_SYSTEM_PROMPT,
-          contextualMessage,
-          onToken,
-        );
-        return {reply, engine: 'local'};
-      } catch (error: any) {
-        console.warn('[AIBrain] Local chat failed, falling back to cloud:', error?.message);
-      }
+      const reply = await this.localEngine!.chat(
+        CHAT_SYSTEM_PROMPT,
+        contextualMessage,
+        onToken,
+      );
+      return {reply, engine: 'local'};
     }
 
-    // ── 4. Cloud path ─────────────────────────────────────────────────────
-    if (this.cloudChatHistory.length === 0) {
-      this.cloudChatHistory = [{role: 'system', content: CHAT_SYSTEM_PROMPT}];
-    }
-    this.cloudChatHistory.push({role: 'user', content: contextualMessage});
-
-    try {
-      const reply = await this.cloudEngine.chat(this.cloudChatHistory);
-      this.cloudChatHistory.push({role: 'assistant', content: reply});
-      return {reply, engine: 'cloud'};
-    } catch (error) {
-      this.cloudChatHistory.pop();
-      throw error;
-    }
+    throw new Error('Local AI Model is not ready. Cloud fallback is disabled.');
   }
 
   // ── Meal Recommendations ───────────────────────────────────────────────
@@ -186,21 +181,12 @@ User: ${text}`;
   async generateMealRecommendations(
     context: string,
   ): Promise<{output: MealRecommendationOutput; engine: EngineType}> {
-    // Local path (on-device Gemma) — 60s timeout, auto-fallback to cloud
     if (this.localModelAvailable) {
-      try {
-        const output = await this.localEngine!.generateMealJSON(context);
-        return {output, engine: 'local'};
-      } catch (error: any) {
-        const reason = error?.message?.includes('timed out') ? 'TIMEOUT' : 'ERROR';
-        console.warn(`[AIBrain] Local meals ${reason}, falling back to cloud:`, error?.message);
-      }
+      const output = await this.localEngine!.generateMealJSON(context);
+      return {output, engine: 'local'};
     }
-
-    // Cloud path
-    const rawJSON = await this.cloudEngine.generateMealRecommendationsJSON(context);
-    const output = parseMealJSON(rawJSON);
-    return {output, engine: 'cloud'};
+    
+    throw new Error('Local AI Model is not ready. Cloud fallback is disabled.');
   }
 
   // ── Daily Goals ────────────────────────────────────────────────────────
@@ -212,21 +198,12 @@ User: ${text}`;
   async generateDailyGoals(
     context: string,
   ): Promise<{output: DailyGoalsOutput; engine: EngineType}> {
-    // Local path (on-device Gemma) — 30s timeout, auto-fallback to cloud
     if (this.localModelAvailable) {
-      try {
-        const output = await this.localEngine!.generateGoalsJSON(context);
-        return {output, engine: 'local'};
-      } catch (error: any) {
-        const reason = error?.message?.includes('timed out') ? 'TIMEOUT' : 'ERROR';
-        console.warn(`[AIBrain] Local goals ${reason}, falling back to cloud:`, error?.message);
-      }
+      const output = await this.localEngine!.generateGoalsJSON(context);
+      return {output, engine: 'local'};
     }
-
-    // Cloud path
-    const rawJSON = await this.cloudEngine.generateDailyGoalsJSON(context);
-    const output = parseGoalsJSON(rawJSON);
-    return {output, engine: 'cloud'};
+    
+    throw new Error('Local AI Model is not ready. Cloud fallback is disabled.');
   }
 
   // ── Convenience: auto-build context then dispatch ────────────────────
@@ -297,4 +274,6 @@ export let aiBrain: AIBrain;
 
 export function initAIBrain(groqApiKey: string): void {
   aiBrain = AIBrain.getInstance(groqApiKey);
+  // Auto-init local model in background on app launch so it's ready for Today/Diet tabs
+  aiBrain.tryInitLocalModel().catch(() => {});
 }

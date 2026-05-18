@@ -238,6 +238,7 @@ export default function ChatbotScreen() {
 
   const [messages, setMessages] = useState<Message[]>([]);
   const [isTyping, setIsTyping] = useState(false);
+  const isSendingRef = useRef(false);
   const [showQuickPrompts, setShowQuickPrompts] = useState(true);
 
   // Model state
@@ -251,8 +252,10 @@ export default function ChatbotScreen() {
     modelDownloadService.getStatus().then(async s => {
       setModelStatus(s);
       if (s === 'ready') {
-        setModelStatus('loading');
-        await aiBrain.tryInitLocalModel();
+        if (aiBrain.activeEngine !== 'local') {
+          setModelStatus('loading');
+          await aiBrain.tryInitLocalModel();
+        }
         setModelStatus(aiBrain.activeEngine === 'local' ? 'ready' : 'not_downloaded');
       }
     });
@@ -300,6 +303,9 @@ export default function ChatbotScreen() {
   }, []);
 
   const sendMessage = useCallback(async (text: string) => {
+    if (isSendingRef.current) return;
+    isSendingRef.current = true;
+    
     setShowQuickPrompts(false);
 
     // Add user message
@@ -345,6 +351,7 @@ export default function ChatbotScreen() {
 
       // Finalise: replace streaming bubble with cleaned full reply
       setIsTyping(false);
+      isSendingRef.current = false;
       setMessages(prev =>
         prev.map(m =>
           m.id === streamingId ? {...m, text: reply || accumulated} : m,
@@ -355,6 +362,7 @@ export default function ChatbotScreen() {
 
     } catch (err: any) {
       setIsTyping(false);
+      isSendingRef.current = false;
       const errorDetail = err?.message || 'Unknown error';
       console.error('[ChatbotScreen] AI error:', errorDetail, err);
 

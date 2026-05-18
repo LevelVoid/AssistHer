@@ -15,6 +15,7 @@ import {
   TouchableOpacity, FlatList, Alert, ScrollView, Platform, StatusBar,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {Dumbbell, X, Check} from 'lucide-react-native';
 import {Colors, Typography, Spacing} from '../../theme';
 import {EXERCISES} from '../../models/stores/ExerciseDataStore';
 import {saveUserRoutine, makeId, UserRoutine, RoutineExercise} from '../../models/stores/UserRoutineStore';
@@ -96,7 +97,9 @@ function ExRow({ex, onChange, onRemove}: {
     <View style={er.card}>
       <View style={er.top}>
         <Text style={er.name} numberOfLines={1}>{ex.exerciseName}</Text>
-        <TouchableOpacity onPress={onRemove}><Text style={er.remove}>✕</Text></TouchableOpacity>
+        <TouchableOpacity onPress={onRemove} style={{padding: 4}}>
+          <X color={Colors.textTertiary} size={20} />
+        </TouchableOpacity>
       </View>
       <View style={er.row}>
         {!isCardio ? (
@@ -166,7 +169,6 @@ const er = StyleSheet.create({
     shadowColor: '#000', shadowOffset: {width: 0, height: 1}, shadowOpacity: 0.05, shadowRadius: 4, elevation: 1},
   top: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10},
   name: {...Typography.callout, color: Colors.textPrimary, fontWeight: '700', flex: 1},
-  remove: {fontSize: 16, color: Colors.textTertiary, paddingLeft: 12},
   row: {flexDirection: 'row', gap: Spacing.lg},
   field: {alignItems: 'center'},
   fieldLabel: {...Typography.caption1, color: Colors.textTertiary, marginBottom: 6, fontWeight: '600'},
@@ -276,7 +278,9 @@ export default function CreateRoutineScreen({visible, editRoutine, onClose, onSa
 
           {exList.length === 0 && (
             <View style={cr.empty}>
-              <Text style={cr.emptyEmoji}>🏋️</Text>
+              <View style={cr.emptyIconWrap}>
+                <Dumbbell color={Colors.primary} size={32} />
+              </View>
               <Text style={cr.emptyText}>Tap "+ Add" to add exercises</Text>
             </View>
           )}
@@ -292,7 +296,8 @@ export default function CreateRoutineScreen({visible, editRoutine, onClose, onSa
 
           {exList.length > 0 && (
             <TouchableOpacity style={cr.saveBtn} onPress={handleSave} disabled={saving}>
-              <Text style={cr.saveBtnText}>{saving ? 'Saving…' : '✓ Save Routine'}</Text>
+              {!saving && <Check color={Colors.white} size={20} style={{marginRight: 6}} />}
+              <Text style={cr.saveBtnText}>{saving ? 'Saving…' : 'Save Routine'}</Text>
             </TouchableOpacity>
           )}
         </ScrollView>
@@ -331,10 +336,10 @@ const cr = StyleSheet.create({
   addExTxt: {...Typography.caption1, color: Colors.white, fontWeight: '700'},
   empty: {alignItems: 'center', paddingVertical: Spacing.xl,
     backgroundColor: Colors.cardBackground, borderRadius: 16, marginBottom: Spacing.md},
-  emptyEmoji: {fontSize: 36, marginBottom: 8},
+  emptyIconWrap: {width: 64, height: 64, borderRadius: 32, backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.md},
   emptyText: {...Typography.callout, color: Colors.textTertiary},
   saveBtn: {marginTop: Spacing.xl, backgroundColor: Colors.primary, borderRadius: 16,
-    paddingVertical: Spacing.lg, alignItems: 'center',
+    paddingVertical: Spacing.lg, flexDirection: 'row', justifyContent: 'center', alignItems: 'center',
     shadowColor: Colors.primary, shadowOffset: {width: 0, height: 4},
     shadowOpacity: 0.35, shadowRadius: 8, elevation: 6},
   saveBtnText: {...Typography.title3, color: Colors.white, fontWeight: '700'},

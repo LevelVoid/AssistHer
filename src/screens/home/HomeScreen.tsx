@@ -311,7 +311,7 @@ function DailyGoalsCard({goals, loading}: {goals: GoalCard[]; loading: boolean})
           <Text style={styles.goalsLoadingText}>Generating your goals…</Text>
         </View>
       ) : goals.length === 0 ? (
-        <Text style={styles.goalsEmpty}>Goals will appear once your profile is set up.</Text>
+        <Text style={styles.goalsEmpty}>Unable to generate daily goals. The on-device AI may still be initialising.</Text>
       ) : (
         <View style={styles.goalsGrid}>
           {goals.map((goal, idx) => (
