@@ -1,9 +1,13 @@
 /**
- * MacroRing — circular calorie progress + 3 macro progress bars.
+ * MacroRing — circular calorie progress (SVG arc) + 3 macro bars.
  * Mirrors NutritionHeaderCollectionViewCell.swift.
+ *
+ * Uses react-native-svg for a pixel-perfect arc ring now that the
+ * native module is available.
  */
 import React from 'react';
-import {View, Text, StyleSheet, TouchableOpacity} from 'react-native';
+import {View, Text, StyleSheet} from 'react-native';
+import Svg, {Circle} from 'react-native-svg';
 import {Colors, Typography, Spacing} from '../../theme';
 
 interface MacroRingProps {
@@ -17,6 +21,56 @@ interface MacroRingProps {
   goalFats: number;
 }
 
+// ── SVG arc ring ──────────────────────────────────────────────────────────
+const RING_SIZE = 100;
+const STROKE = 9;
+const R = (RING_SIZE - STROKE) / 2;            // radius
+const CIRCUMFERENCE = 2 * Math.PI * R;          // full arc length
+
+function CalorieRing({calories, goal}: {calories: number; goal: number}) {
+  // clamp 0–1, default 0 when no calories logged
+  const pct = goal > 0 ? Math.min(Math.max(calories / goal, 0), 1) : 0;
+  const dash = pct * CIRCUMFERENCE;             // filled arc
+  const gap  = CIRCUMFERENCE - dash;            // empty arc
+
+  return (
+    <View style={{width: RING_SIZE, height: RING_SIZE, alignItems: 'center', justifyContent: 'center'}}>
+      <Svg
+        width={RING_SIZE}
+        height={RING_SIZE}
+        style={{position: 'absolute', transform: [{rotate: '-90deg'}]}}>
+        {/* Track */}
+        <Circle
+          cx={RING_SIZE / 2}
+          cy={RING_SIZE / 2}
+          r={R}
+          stroke={Colors.divider}
+          strokeWidth={STROKE}
+          fill="none"
+        />
+        {/* Progress arc */}
+        <Circle
+          cx={RING_SIZE / 2}
+          cy={RING_SIZE / 2}
+          r={R}
+          stroke={Colors.primary}
+          strokeWidth={STROKE}
+          fill="none"
+          strokeDasharray={`${dash} ${gap}`}
+          strokeLinecap="round"
+        />
+      </Svg>
+      {/* Centre text */}
+      <View style={{alignItems: 'center'}}>
+        <Text style={ring.calValue}>{calories}</Text>
+        <Text style={ring.calLabel}>kcal</Text>
+        <Text style={ring.calGoal}>/ {goal}</Text>
+      </View>
+    </View>
+  );
+}
+
+// ── Macro progress bar ────────────────────────────────────────────────────
 function MacroBar({label, value, goal, color}: {label: string; value: number; goal: number; color: string}) {
   const pct = goal > 0 ? Math.min(value / goal, 1) : 0;
   return (
@@ -32,32 +86,16 @@ function MacroBar({label, value, goal, color}: {label: string; value: number; go
   );
 }
 
+// ── Exported component ────────────────────────────────────────────────────
 export function MacroRing({
   calories, goalCalories,
   protein, goalProtein,
   carbs, goalCarbs,
   fats, goalFats,
 }: MacroRingProps) {
-  const calPct = goalCalories > 0 ? Math.min(calories / goalCalories, 1) : 0;
-  const strokeDash = 2 * Math.PI * 38; // circumference of r=38 circle
-
   return (
     <View style={ring.card}>
-      {/* Calorie ring (SVG-free approximation via border) */}
-      <View style={ring.ringWrap}>
-        <View style={[ring.ring, {
-          borderColor: Colors.divider,
-          borderTopColor: Colors.primary,
-          transform: [{rotate: `${calPct * 360}deg`}],
-        }]} />
-        <View style={ring.ringInner}>
-          <Text style={ring.calValue}>{calories}</Text>
-          <Text style={ring.calLabel}>kcal</Text>
-          <Text style={ring.calGoal}>/ {goalCalories}</Text>
-        </View>
-      </View>
-
-      {/* Macro bars */}
+      <CalorieRing calories={calories} goal={goalCalories} />
       <View style={ring.bars}>
         <MacroBar label="Protein" value={protein} goal={goalProtein} color="#4CAF50" />
         <MacroBar label="Carbs"   value={carbs}   goal={goalCarbs}   color="#FF9800" />
@@ -67,6 +105,7 @@ export function MacroRing({
   );
 }
 
+// ── Styles ────────────────────────────────────────────────────────────────
 const bar = StyleSheet.create({
   wrapper: {marginBottom: 10},
   row: {flexDirection: 'row', justifyContent: 'space-between', marginBottom: 4},
@@ -92,17 +131,8 @@ const ring = StyleSheet.create({
     elevation: 2,
     marginBottom: Spacing.md,
   },
-  ringWrap: {width: 100, height: 100, alignItems: 'center', justifyContent: 'center'},
-  ring: {
-    position: 'absolute',
-    width: 96, height: 96,
-    borderRadius: 48,
-    borderWidth: 8,
-    borderColor: Colors.divider,
-  },
-  ringInner: {alignItems: 'center'},
-  calValue: {...Typography.title1, color: Colors.textPrimary},
-  calLabel: {...Typography.caption1, color: Colors.textTertiary},
-  calGoal: {...Typography.caption1, color: Colors.textTertiary},
   bars: {flex: 1},
+  calValue: {...Typography.title2, color: Colors.textPrimary},
+  calLabel: {...Typography.caption1, color: Colors.textTertiary},
+  calGoal:  {...Typography.caption1, color: Colors.textTertiary},
 });

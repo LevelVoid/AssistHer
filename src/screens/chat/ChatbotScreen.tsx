@@ -124,8 +124,10 @@ const QUICK_PROMPTS = [
 const WELCOME_TEXT =
   "Hi! I'm Adira, your PCOS health coach.\n\nI can help with meal ideas, understanding your symptoms, cycle questions, or anything PCOS-related.\n\nWhat's on your mind today?";
 
-// ── Typing Indicator (3-dot bounce) ───────────────────────────────────────
-function TypingIndicator() {
+// ── Typing Dots (3-dot bounce) ─────────────────────────────────────────────
+// Rendered INSIDE ChatBubble when text === '' (waiting for first token).
+// Disappears automatically once the first streaming token arrives.
+function TypingDots() {
   const dots = [useRef(new Animated.Value(0)).current,
                 useRef(new Animated.Value(0)).current,
                 useRef(new Animated.Value(0)).current];
@@ -147,22 +149,23 @@ function TypingIndicator() {
   }, []);
 
   return (
-    <View style={styles.bubbleAI}>
-      <View style={styles.typingDots}>
-        {dots.map((dot, i) => (
-          <Animated.View
-            key={i}
-            style={[styles.typingDot, {transform: [{translateY: dot}]}]}
-          />
-        ))}
-      </View>
+    <View style={styles.typingDots}>
+      {dots.map((dot, i) => (
+        <Animated.View
+          key={i}
+          style={[styles.typingDot, {transform: [{translateY: dot}]}]}
+        />
+      ))}
     </View>
   );
 }
 
+
 // ── Chat Bubble ───────────────────────────────────────────────────────────
 function ChatBubble({message, onLongPress}: {message: Message; onLongPress: () => void}) {
   const isUser = message.sender === 'user';
+  const isWaiting = !isUser && message.text === '';
+
   return (
     <Pressable
       onLongPress={onLongPress}
@@ -173,9 +176,14 @@ function ChatBubble({message, onLongPress}: {message: Message; onLongPress: () =
         </View>
       )}
       <View style={[styles.bubble, isUser ? styles.bubbleUser : styles.bubbleAI]}>
-        <Text style={[styles.bubbleText, isUser ? styles.bubbleTextUser : styles.bubbleTextAI]}>
-          {message.text}
-        </Text>
+        {isWaiting ? (
+          // Show 3-dot animation inside bubble while waiting for first token
+          <TypingDots />
+        ) : (
+          <Text style={[styles.bubbleText, isUser ? styles.bubbleTextUser : styles.bubbleTextAI]}>
+            {message.text}
+          </Text>
+        )}
       </View>
     </Pressable>
   );
@@ -474,7 +482,7 @@ export default function ChatbotScreen() {
               onLongPress={() => handleLongPress(item.text)}
             />
           )}
-          ListFooterComponent={isTyping ? <TypingIndicator /> : null}
+          ListFooterComponent={null}
         />
 
         {/* Quick prompts — shown on first open (empty state) */}

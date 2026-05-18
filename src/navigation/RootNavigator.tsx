@@ -1,18 +1,16 @@
 /**
- * Root navigation — mirrors the iOS app's Main.storyboard structure:
+ * Root navigation — 3-tab layout: Today, Diet, Workout.
  *
- * iOS: UITabBarController → 3 UINavigationControllers (Home, Diet, Workout)
- * RN:  BottomTabNavigator → 3 NativeStackNavigators (HomeStack, DietStack, WorkoutStack)
- *
- * Onboarding is a separate stack shown when the user hasn't completed setup.
- * This mirrors SceneDelegate.swift's logic that checks UserDefaults for onboarding state.
+ * Chat is a FAB on the Today (Home) screen → navigates to Chatbot in HomeStack.
+ * Profile is a header icon on the Today screen → navigates to Profile in HomeStack.
  */
 
 import React from 'react';
+import {TouchableOpacity} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
+import {SunDim, Utensils, Dumbbell, CircleUserRound} from 'lucide-react-native';
 
 import {Colors} from '../theme';
 import {useAppStore} from '../stores/appStore';
@@ -25,7 +23,7 @@ import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import ChatbotScreen from '../screens/chat/ChatbotScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 
-// ── Type definitions for navigation ──────────────────────────────────────
+// ── Type definitions ──────────────────────────────────────────────────────
 export type RootStackParamList = {
   Onboarding: undefined;
   MainTabs: undefined;
@@ -41,10 +39,6 @@ export type HomeStackParamList = {
   SleepReport: undefined;
   CycleReport: undefined;
   SignalDetail: {signalId: string};
-};
-
-export type ProfileStackParamList = {
-  ProfileMain: undefined;
 };
 
 export type DietStackParamList = {
@@ -67,17 +61,11 @@ export type WorkoutStackParamList = {
   WorkoutSummary: {workoutId: string};
 };
 
-export type ChatStackParamList = {
-  ChatMain: undefined;
-};
-
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const DietStackNav = createNativeStackNavigator<DietStackParamList>();
 const WorkoutStackNav = createNativeStackNavigator<WorkoutStackParamList>();
-const ChatStackNav = createNativeStackNavigator<ChatStackParamList>();
-const ProfileStackNav = createNativeStackNavigator<ProfileStackParamList>();
 
 // ── Stack navigators per tab ─────────────────────────────────────────────
 
@@ -92,7 +80,21 @@ function HomeStackScreen() {
       <HomeStack.Screen
         name="HomeMain"
         component={HomeScreen}
-        options={{headerTitle: ''}}
+        options={({navigation}) => ({
+          headerTitle: '',
+          headerRight: () => (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('Profile')}
+              style={{marginRight: 4, padding: 4}}>
+              <CircleUserRound size={26} color={Colors.textPrimary} />
+            </TouchableOpacity>
+          ),
+        })}
+      />
+      <HomeStack.Screen
+        name="Chatbot"
+        component={ChatbotScreen}
+        options={{headerShown: false}}
       />
       <HomeStack.Screen
         name="Profile"
@@ -100,23 +102,6 @@ function HomeStackScreen() {
         options={{headerTitle: 'Health Details'}}
       />
     </HomeStack.Navigator>
-  );
-}
-
-function ProfileStackScreen() {
-  return (
-    <ProfileStackNav.Navigator
-      screenOptions={{
-        headerStyle: {backgroundColor: Colors.primaryLight},
-        headerTintColor: Colors.textPrimary,
-        headerShadowVisible: false,
-      }}>
-      <ProfileStackNav.Screen
-        name="ProfileMain"
-        component={ProfileScreen}
-        options={{headerTitle: 'Profile'}}
-      />
-    </ProfileStackNav.Navigator>
   );
 }
 
@@ -154,21 +139,7 @@ function WorkoutStackScreen() {
   );
 }
 
-function ChatStackScreen() {
-  return (
-    <ChatStackNav.Navigator
-      screenOptions={{
-        headerShown: false, // ChatbotScreen has its own nav bar
-      }}>
-      <ChatStackNav.Screen
-        name="ChatMain"
-        component={ChatbotScreen}
-      />
-    </ChatStackNav.Navigator>
-  );
-}
-
-// ── Tab navigator (replaces UITabBarController) ──────────────────────────
+// ── Tab navigator — 3 tabs only ───────────────────────────────────────────
 
 function MainTabs() {
   return (
@@ -193,7 +164,7 @@ function MainTabs() {
         component={HomeStackScreen}
         options={{
           tabBarIcon: ({color, size}) => (
-            <Icon name="home-outline" size={size} color={color} />
+            <SunDim size={size} color={color} />
           ),
         }}
       />
@@ -202,7 +173,7 @@ function MainTabs() {
         component={DietStackScreen}
         options={{
           tabBarIcon: ({color, size}) => (
-            <Icon name="silverware-fork-knife" size={size} color={color} />
+            <Utensils size={size} color={color} />
           ),
         }}
       />
@@ -211,25 +182,7 @@ function MainTabs() {
         component={WorkoutStackScreen}
         options={{
           tabBarIcon: ({color, size}) => (
-            <Icon name="dumbbell" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Chat"
-        component={ChatStackScreen}
-        options={{
-          tabBarIcon: ({color, size}) => (
-            <Icon name="chat-outline" size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={ProfileStackScreen}
-        options={{
-          tabBarIcon: ({color, size}) => (
-            <Icon name="account-circle-outline" size={size} color={color} />
+            <Dumbbell size={size} color={color} />
           ),
         }}
       />
@@ -237,7 +190,7 @@ function MainTabs() {
   );
 }
 
-// ── Root navigator ───────────────────────────────────────────────────────
+// ── Root navigator ────────────────────────────────────────────────────────
 
 export default function RootNavigator() {
   const hasCompletedOnboarding = useAppStore(s => s.hasCompletedOnboarding);

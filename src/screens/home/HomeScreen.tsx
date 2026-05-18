@@ -36,6 +36,7 @@ import type {GoalCard} from '../../services/ai/CloudModelEngine';
 import {ALL_SIGNALS, PCOSSignal} from '../../models/stores/SignalDataStore';
 import {SignalDetailScreen} from './SignalDetailScreen';
 import {ImageMap} from '../../assets/images/ImageMap';
+import {MessageCircleHeart} from 'lucide-react-native';
 
 // ── Phase colour map (mirrors Phase+UIColor extension in iOS) ─────────────
 const PHASE_COLORS: Record<string, string> = {
@@ -516,6 +517,14 @@ export default function HomeScreen() {
           />
         )}
       </Modal>
+
+      {/* Chat FAB — bottom right */}
+      <TouchableOpacity
+        style={styles.fab}
+        activeOpacity={0.85}
+        onPress={() => (navigation as any).navigate('Chatbot')}>
+        <MessageCircleHeart size={26} color={Colors.white} />
+      </TouchableOpacity>
     </SafeAreaView>
   );
 }
@@ -525,7 +534,25 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   root: {flex: 1, backgroundColor: Colors.primaryLight},
   scroll: {flex: 1},
-  content: {padding: Spacing.lg, paddingBottom: 120},
+  content: {padding: Spacing.lg, paddingBottom: 100},
+
+  // ── Chat FAB ──────────────────────────────────────────────────────────
+  fab: {
+    position: 'absolute',
+    bottom: 24,
+    right: 20,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: Colors.primary,
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.4,
+    shadowRadius: 8,
+    elevation: 8,
+  },
 
   greeting: {
     ...Typography.title1,
