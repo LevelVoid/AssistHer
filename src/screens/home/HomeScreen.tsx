@@ -36,7 +36,7 @@ import type {GoalCard} from '../../services/ai/CloudModelEngine';
 import {ALL_SIGNALS, PCOSSignal} from '../../models/stores/SignalDataStore';
 import {SignalDetailScreen} from './SignalDetailScreen';
 import {ImageMap} from '../../assets/images/ImageMap';
-import {MessageCircleHeart} from 'lucide-react-native';
+import {MessageCircleHeart, CalendarPlus, ClipboardEdit, Pill, ChevronRight, Utensils, Dumbbell, MessageCircle, Check, Hand} from 'lucide-react-native';
 
 // ── Phase colour map (mirrors Phase+UIColor extension in iOS) ─────────────
 const PHASE_COLORS: Record<string, string> = {
@@ -58,14 +58,8 @@ function categoryColor(category: string): string {
 }
 
 // ── Signal cards (from iOS SignalDataStore) ───────────────────────────────
-// Show only the core subset that has dedicated signal entries
-const FEATURED_SIGNAL_NAMES = [
-  'Acne', 'Cramps', 'Fatigue', 'Mood Swings', 'Hirsutism',
-  'Hair Loss', 'Darkening', 'Bloating', 'Anxiety', 'Depressed',
-];
-const FEATURED_SIGNALS = ALL_SIGNALS.filter(s =>
-  FEATURED_SIGNAL_NAMES.includes(s.symptomName)
-);
+// Showing all signals instead of a limited subset as requested
+const FEATURED_SIGNALS = ALL_SIGNALS;
 
 // ── Sub-components ────────────────────────────────────────────────────────
 
@@ -87,7 +81,8 @@ function CycleHeader({
   isLate: boolean;
   onLogPeriod: () => void;
 }) {
-  const bgColor = PHASE_COLORS[phase] ?? Colors.primary;
+  // Use static pink background matching iOS
+  const bgColor = '#FE7A96';
 
   // Period prediction label (mirrors configurePrediction in iOS)
   let predictionTitle = 'Period Prediction';
@@ -131,7 +126,8 @@ function CycleHeader({
 
         {/* Log Period pill button */}
         <TouchableOpacity style={styles.logPeriodPill} onPress={onLogPeriod}>
-          <Text style={styles.logPeriodText}>📅 Log Period</Text>
+          <CalendarPlus color={Colors.white} size={16} style={{marginRight: 6}} />
+          <Text style={styles.logPeriodText}>Log Period</Text>
         </TouchableOpacity>
       </View>
 
@@ -147,91 +143,143 @@ function CycleHeader({
   );
 }
 
-/** Signal Cards with illustrations — mirrors iOS SymptomLoggerViewController */
-function SignalCards({
-  onSignalPress,
-  onSymptomLog,
-}: {
-  onSignalPress: (signal: PCOSSignal) => void;
-  onSymptomLog: (name: string) => void;
-}) {
+// ── Categorized Symptom Logger (mirrors SymptomLoggerViewController) ────────
+
+const SYMPTOM_CATEGORIES = [
+  { name: 'Bleeding', signals: ['Brown', 'Red', 'Light Flow', 'Medium Flow', 'Heavy Flow', 'Super Heavy Flow'] },
+  { name: 'Skin & Hair', signals: ['Acne', 'Hirsutism', 'Darkening', 'Hair Loss', 'Skin Tags'] },
+  { name: 'Pain', signals: ['Cramps', 'Lower Back', 'Tender Breasts', 'Headache', 'Vulvar Pain'] },
+  { name: 'Mood', signals: ['Fatigue', 'Mood Swings', 'Depressed', 'Anxiety'] },
+  { name: 'Digestion', signals: ['Bloating', 'Constipation', 'Diarrhea', 'Gas'] },
+  { name: 'Vaginal Discharge', signals: ['Dry', 'Sticky', 'Creamy', 'Watery', 'Egg White', 'Unusual'] }
+];
+
+function SymptomLoggerModal({visible, onClose, onLog}: {visible: boolean; onClose: () => void; onLog: (name: string) => void}) {
   const [logged, setLogged] = useState<Set<string>>(new Set());
-
-  const handlePress = (signal: PCOSSignal) => {
-    onSignalPress(signal);
-  };
-
-  const handleLog = (signal: PCOSSignal) => {
+  
+  const handleToggle = (name: string) => {
     setLogged(prev => {
       const next = new Set(prev);
-      if (next.has(signal.symptomName)) {
-        next.delete(signal.symptomName);
-      } else {
-        next.add(signal.symptomName);
-        onSymptomLog(signal.symptomName);
-      }
+      if (next.has(name)) next.delete(name);
+      else { next.add(name); onLog(name); }
       return next;
     });
   };
 
   return (
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" statusBarTranslucent>
+      <SafeAreaView style={[sl.root, {paddingTop: 10}]} edges={['top']}>
+        <View style={sl.header}>
+          <TouchableOpacity onPress={onClose}><Text style={sl.closeBtn}>Close</Text></TouchableOpacity>
+          <Text style={sl.title}>Log Symptoms</Text>
+          <View style={{width: 50}} />
+        </View>
+        <ScrollView style={sl.scroll} contentContainerStyle={sl.content}>
+          <Text style={sl.subtitle}>How are you feeling today?</Text>
+          {SYMPTOM_CATEGORIES.map(cat => (
+            <View key={cat.name} style={sl.categoryBlock}>
+              <Text style={sl.catTitle}>{cat.name}</Text>
+              <View style={sl.grid}>
+                {cat.signals.map(sName => {
+                  const signal = ALL_SIGNALS.find(s => s.symptomName === sName);
+                  if (!signal) return null;
+                  const isLogged = logged.has(sName);
+                  const imgKey = signal.illustration?.replace(/ /g, '_');
+                  const imgSrc = imgKey && ImageMap[imgKey] ? ImageMap[imgKey] : null;
+                  return (
+                    <TouchableOpacity
+                      key={sName}
+                      style={[sl.card, isLogged && sl.cardActive]}
+                      activeOpacity={0.8}
+                      onPress={() => handleToggle(sName)}>
+                      {imgSrc ? (
+                        <Image source={imgSrc} style={sl.img} resizeMode="contain" />
+                      ) : (
+                        <View style={sl.imgPlaceholder}><Pill color={Colors.textTertiary} size={24} /></View>
+                      )}
+                      <Text style={[sl.label, isLogged && sl.labelActive]} numberOfLines={1}>
+                        {sName}
+                      </Text>
+                      {isLogged && (
+                        <View style={sl.loggedBadge}>
+                          <Check color={Colors.white} size={12} strokeWidth={3} />
+                        </View>
+                      )}
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </View>
+          ))}
+        </ScrollView>
+      </SafeAreaView>
+    </Modal>
+  );
+}
+
+const sl = StyleSheet.create({
+  root: {flex: 1, backgroundColor: Colors.primaryLight},
+  header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: Colors.divider},
+  closeBtn: {...Typography.body, color: Colors.textSecondary},
+  title: {...Typography.title3, color: Colors.textPrimary},
+  scroll: {flex: 1},
+  content: {padding: Spacing.xl, paddingBottom: 60},
+  subtitle: {...Typography.title2, color: Colors.textPrimary, marginBottom: Spacing.xl},
+  categoryBlock: {marginBottom: Spacing.xl},
+  catTitle: {...Typography.callout, color: Colors.textPrimary, fontWeight: '700', marginBottom: Spacing.md},
+  grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 12},
+  card: {width: '30%', alignItems: 'center', backgroundColor: Colors.cardBackground, padding: Spacing.sm, borderRadius: 16, borderWidth: 1.5, borderColor: Colors.divider},
+  cardActive: {borderColor: Colors.primary, backgroundColor: `${Colors.primary}12`},
+  img: {width: 48, height: 48, marginBottom: 8},
+  imgPlaceholder: {width: 48, height: 48, borderRadius: 12, backgroundColor: Colors.divider, alignItems: 'center', justifyContent: 'center', marginBottom: 8},
+  label: {...Typography.caption1, color: Colors.textSecondary, fontWeight: '600', textAlign: 'center'},
+  labelActive: {color: Colors.primary},
+  loggedBadge: {
+    position: 'absolute', top: 6, right: 6, width: 20, height: 20, borderRadius: 10,
+    backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center',
+    shadowColor: '#000', shadowOffset: {width: 0, height: 2}, shadowOpacity: 0.1, shadowRadius: 3, elevation: 2,
+  },
+});
+
+/** Signals section now opens the full screen Modal */
+function Signals({onOpenLogger}: {onOpenLogger: () => void}) {
+  return (
     <View style={styles.sectionCard}>
-      <Text style={styles.sectionTitle}>Today's Signals</Text>
-      <Text style={styles.sectionSubtitle}>Tap to learn more · Hold to log</Text>
-      <FlatList
-        data={FEATURED_SIGNALS}
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyExtractor={s => s.symptomName}
-        contentContainerStyle={sc.listContent}
-        renderItem={({item: signal}) => {
-          const imgKey = signal.illustration?.replace(/ /g, '_');
-          const imgSrc = imgKey && ImageMap[imgKey] ? ImageMap[imgKey] : null;
-          const isLogged = logged.has(signal.symptomName);
-          return (
-            <TouchableOpacity
-              style={[sc.card, isLogged && sc.cardLogged]}
-              onPress={() => handlePress(signal)}
-              onLongPress={() => handleLog(signal)}
-              activeOpacity={0.8}>
-              {imgSrc
-                ? <Image source={imgSrc} style={sc.img} resizeMode="contain" />
-                : <View style={sc.imgPlaceholder}><Text style={sc.imgEmoji}>💊</Text></View>}
-              <Text style={sc.label} numberOfLines={1}>{signal.symptomName}</Text>
-              {isLogged && <View style={sc.loggedBadge}><Text style={sc.loggedText}>✓</Text></View>}
-            </TouchableOpacity>
-          );
-        }}
-      />
+      <Text style={styles.sectionTitle}>Daily Symptoms</Text>
+      <TouchableOpacity style={sy.loggerBtn} activeOpacity={0.85} onPress={onOpenLogger}>
+        <View style={sy.iconWrap}>
+          <ClipboardEdit color={Colors.primary} size={22} />
+        </View>
+        <View style={sy.info}>
+          <Text style={sy.title}>Log Symptoms</Text>
+          <Text style={sy.subtitle}>Track bleeding, pain, skin, and mood</Text>
+        </View>
+        <ChevronRight color={Colors.textTertiary} size={24} />
+      </TouchableOpacity>
     </View>
   );
 }
 
-const sc = StyleSheet.create({
-  listContent: {paddingBottom: 4, gap: 10},
-  card: {
-    width: 88, alignItems: 'center', backgroundColor: Colors.primaryLight,
-    borderRadius: 16, padding: Spacing.sm, borderWidth: 1.5, borderColor: Colors.primaryBorder,
+const sy = StyleSheet.create({
+  loggerBtn: {
+    flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.cardBackground,
+    padding: Spacing.lg, borderRadius: 16, borderWidth: 1.5, borderColor: Colors.divider,
   },
-  cardLogged: {borderColor: Colors.primary, backgroundColor: `${Colors.primary}12`},
-  img: {width: 58, height: 58, marginBottom: 6},
-  imgPlaceholder: {width: 58, height: 58, borderRadius: 10, backgroundColor: Colors.divider,
-    alignItems: 'center', justifyContent: 'center', marginBottom: 6},
-  imgEmoji: {fontSize: 28},
-  label: {...Typography.caption1, color: Colors.textSecondary, fontWeight: '600', textAlign: 'center'},
-  loggedBadge: {
-    position: 'absolute', top: 6, right: 6, width: 18, height: 18, borderRadius: 9,
-    backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center',
+  iconWrap: {
+    width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.primaryLight,
+    alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md,
   },
-  loggedText: {color: Colors.white, fontSize: 10, fontWeight: '700'},
+  info: {flex: 1},
+  title: {...Typography.callout, color: Colors.textPrimary, fontWeight: '700'},
+  subtitle: {...Typography.caption1, color: Colors.textTertiary, marginTop: 2},
 });
 
 /** Quick action buttons — Diet, Workout, Sleep, Chat */
 function QuickActions({navigation}: {navigation: any}) {
   const actions = [
-    {label: 'Diet', emoji: '🥗', tab: 'Diet'},
-    {label: 'Workout', emoji: '🏃', tab: 'Workout'},
-    {label: 'Chat', emoji: '💬', tab: 'Chat'},
+    {label: 'Diet', icon: <Utensils color="#e8624a" size={24} />, tab: 'Diet'},
+    {label: 'Workout', icon: <Dumbbell color="#F28111" size={24} />, tab: 'Workout'},
+    {label: 'Chat', icon: <MessageCircle color={Colors.primary} size={24} />, tab: 'Chat'},
   ];
 
   return (
@@ -243,7 +291,7 @@ function QuickActions({navigation}: {navigation: any}) {
             key={a.label}
             style={styles.quickActionBtn}
             onPress={() => navigation.navigate(a.tab)}>
-            <Text style={styles.quickActionEmoji}>{a.emoji}</Text>
+            <View style={{marginBottom: 8}}>{a.icon}</View>
             <Text style={styles.quickActionLabel}>{a.label}</Text>
           </TouchableOpacity>
         ))}
@@ -379,14 +427,13 @@ export default function HomeScreen() {
   const [isLate, setIsLate] = useState(false);
   const [goals, setGoals] = useState<GoalCard[]>([]);
   const [goalsLoading, setGoalsLoading] = useState(true);
+  const [showLoggerModal, setShowLoggerModal] = useState(false);
   const [showLogPeriodModal, setShowLogPeriodModal] = useState(false);
-  const [selectedSignal, setSelectedSignal] = useState<PCOSSignal | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [userName, setUserName] = useState('');
 
   const loadData = useCallback(async () => {
     try {
-      // Load cycle phase
       const phaseInfo = await getCurrentCyclePhase();
       if (phaseInfo) {
         setCycleDay(phaseInfo.day);
@@ -395,11 +442,9 @@ export default function HomeScreen() {
         setIsLate(phaseInfo.isLate ?? false);
       }
 
-      // Load user name for greeting
       const user = await getUser();
       if (user) setUserName(user.name.split(' ')[0]);
 
-      // Ensure today's context row exists
       await getOrCreateTodayContext();
     } catch (e) {
       console.warn('[HomeScreen] loadData error:', e);
@@ -444,7 +489,7 @@ export default function HomeScreen() {
   const handleLogPeriod = useCallback(async (date: Date) => {
     try {
       await startPeriod(date);
-      await loadData(); // Refresh cycle data
+      await loadData();
     } catch (e) {
       console.warn('[HomeScreen] startPeriod error:', e);
     }
@@ -467,12 +512,13 @@ export default function HomeScreen() {
           />
         }>
 
-        {/* Greeting */}
-        <Text style={styles.greeting}>
-          {userName ? `Good morning, ${userName} 👋` : 'Good morning 👋'}
-        </Text>
+        <View style={{flexDirection: 'row', alignItems: 'center', marginBottom: Spacing.md}}>
+          <Text style={styles.greeting}>
+            {userName ? `Good morning, ${userName}` : 'Good morning'}
+          </Text>
+          <Hand color="#FFD54F" size={24} fill="#FFD54F" style={{marginLeft: 8}} />
+        </View>
 
-        {/* Cycle Header Card */}
         <CycleHeader
           cycleDay={cycleDay}
           phase={phase}
@@ -483,16 +529,11 @@ export default function HomeScreen() {
           onLogPeriod={() => setShowLogPeriodModal(true)}
         />
 
-        {/* Signal cards with illustrations */}
-        <SignalCards
-          onSignalPress={signal => setSelectedSignal(signal)}
-          onSymptomLog={handleSymptomLog}
-        />
+        {/* Signals */}
+        <Signals onOpenLogger={() => setShowLoggerModal(true)} />
 
-        {/* Quick actions */}
         <QuickActions navigation={navigation} />
 
-        {/* AI Daily Goals */}
         <DailyGoalsCard goals={goals} loading={goalsLoading} />
 
       </ScrollView>
@@ -504,19 +545,12 @@ export default function HomeScreen() {
         onSave={handleLogPeriod}
       />
 
-      {/* Signal Detail Modal */}
-      <Modal
-        visible={!!selectedSignal}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setSelectedSignal(null)}>
-        {selectedSignal && (
-          <SignalDetailScreen
-            signal={selectedSignal}
-            onClose={() => setSelectedSignal(null)}
-          />
-        )}
-      </Modal>
+      {/* Full Screen Symptom Logger Modal */}
+      <SymptomLoggerModal
+        visible={showLoggerModal}
+        onClose={() => setShowLoggerModal(false)}
+        onLog={handleSymptomLog}
+      />
 
       {/* Chat FAB — bottom right */}
       <TouchableOpacity

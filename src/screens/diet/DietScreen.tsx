@@ -13,7 +13,7 @@
 import React, {useEffect, useState, useCallback, useRef} from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  ActivityIndicator, Alert, Modal, TextInput, KeyboardAvoidingView,
+  ActivityIndicator, Alert, Modal, TextInput, FlatList,
   Platform, RefreshControl, Pressable,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
@@ -141,14 +141,39 @@ function AddMealModal({visible, onClose, onAdd}: {
   useEffect(() => {
     if (visible) {
       setQuery('');
-      setResults(foodListDataStore.searchFoodItems(''));
+      // Limit to 80 results on open — rendering all at once causes jank
+      setResults(foodListDataStore.searchFoodItems('').slice(0, 80));
     }
   }, [visible]);
 
   const handleSearch = (text: string) => {
     setQuery(text);
-    setResults(foodListDataStore.searchFoodItems(text));
+    setResults(foodListDataStore.searchFoodItems(text).slice(0, 80));
   };
+
+  const renderItem = useCallback(({item}: {item: FoodItem}) => (
+    <TouchableOpacity
+      style={am.resultRow}
+      onPress={() => {
+        onAdd({
+          name: item.name,
+          protein: item.protein,
+          carbs: item.carbs,
+          fats: item.fat,
+          calories: item.calories,
+        });
+        onClose();
+      }}>
+      <View style={am.resultInfo}>
+        <Text style={am.resultName}>{item.name}</Text>
+        <Text style={am.resultMacros}>
+          {item.calories} kcal · P: {item.protein}g · C: {item.carbs}g · F: {item.fat}g
+        </Text>
+        <Text style={am.resultServing}>{item.servingSize} {item.unit}</Text>
+      </View>
+      <Text style={am.addText}>+</Text>
+    </TouchableOpacity>
+  ), [onAdd, onClose]);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
@@ -162,46 +187,30 @@ function AddMealModal({visible, onClose, onAdd}: {
         </View>
 
         <View style={am.searchContainer}>
-          <TextInput 
-            style={am.input} 
-            placeholder="Search for food..." 
+          <TextInput
+            style={am.input}
+            placeholder="Search for food..."
             placeholderTextColor={Colors.textTertiary}
-            value={query} 
-            onChangeText={handleSearch} 
+            value={query}
+            onChangeText={handleSearch}
             autoFocus
           />
         </View>
 
-        <ScrollView contentContainerStyle={am.content}>
-          {results.map((item, idx) => (
-            <TouchableOpacity 
-              key={idx} 
-              style={am.resultRow}
-              onPress={() => {
-                onAdd({
-                  name: item.name,
-                  protein: item.protein,
-                  carbs: item.carbs,
-                  fats: item.fat,
-                  calories: item.calories
-                });
-                onClose();
-              }}
-            >
-              <View style={am.resultInfo}>
-                <Text style={am.resultName}>{item.name}</Text>
-                <Text style={am.resultMacros}>
-                  {item.calories} kcal · P: {item.protein}g · C: {item.carbs}g · F: {item.fat}g
-                </Text>
-                <Text style={am.resultServing}>{item.servingSize} {item.unit}</Text>
-              </View>
-              <Text style={am.addText}>+</Text>
-            </TouchableOpacity>
-          ))}
-          {results.length === 0 && (
-             <Text style={am.noResults}>No food found for "{query}"</Text>
-          )}
-        </ScrollView>
+        {/* FlatList instead of ScrollView+map — only renders visible rows */}
+        <FlatList
+          data={results}
+          keyExtractor={(_, idx) => idx.toString()}
+          renderItem={renderItem}
+          initialNumToRender={20}
+          maxToRenderPerBatch={20}
+          windowSize={5}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={am.content}
+          ListEmptyComponent={
+            <Text style={am.noResults}>No food found for "{query}"</Text>
+          }
+        />
       </SafeAreaView>
     </Modal>
   );
@@ -264,23 +273,36 @@ export default function DietScreen() {
     return todayMeals.length;
   }, []);
 
-  const loadSuggestions = useCallback(async (mealCount: number) => {
-    // Only re-fetch AI suggestions when meal count changes (mirrors lastFoodLogCount check in iOS)
-    if (mealOutput && mealCount === lastMealCount.current) return;
+  const loadSuggestions = useCallback(async (mealCount: number, loggedNames: string[] = []) => {
+    // Only re-fetch when meal count actually changes
+    if (mealCount === lastMealCount.current) return;
     lastMealCount.current = mealCount;
     setMealLoading(true);
     try {
       const result = await aiBrain.getMealRecommendations();
-      setMealOutput(result.output);
+      // Filter out foods already logged today (case-insensitive match)
+      const filtered = {
+        ...result.output,
+        foods: result.output.foods.filter(
+          f => !loggedNames.some(
+            n => n.toLowerCase().includes(f.name.toLowerCase()) ||
+                 f.name.toLowerCase().includes(n.toLowerCase().split(' ')[0])
+          )
+        ),
+      };
+      setMealOutput(filtered);
     } catch {
       setMealOutput(null);
     } finally {
       setMealLoading(false);
     }
-  }, [mealOutput]);
+  }, []);
 
   useEffect(() => {
-    loadData().then(count => loadSuggestions(count));
+    loadData().then(count => {
+      // Pass empty loggedNames on first load
+      loadSuggestions(count, []);
+    });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -288,7 +310,8 @@ export default function DietScreen() {
     setRefreshing(true);
     const count = await loadData();
     lastMealCount.current = -1; // force suggestion refresh on pull-to-refresh
-    await loadSuggestions(count);
+    const fresh = await getTodayFoodLogs().catch(() => []);
+    await loadSuggestions(count, fresh.map((m: any) => m.name));
     setRefreshing(false);
   }, [loadData, loadSuggestions]);
 
@@ -296,13 +319,15 @@ export default function DietScreen() {
     try {
       const ctx = await getOrCreateTodayContext();
       await logFood(ctx.id, m.name, m.protein, m.carbs, m.fats, m.calories);
-      const count = await loadData();
+      const updatedMeals = await getTodayFoodLogs().catch(() => []);
+      setMeals(updatedMeals);
       lastMealCount.current = -1;
-      loadSuggestions(count);
+      // Pass currently logged names so AI doesn't suggest them again
+      loadSuggestions(updatedMeals.length, updatedMeals.map((meal: any) => meal.name));
     } catch (e) {
       Alert.alert('Error', 'Could not save the meal. Please try again.');
     }
-  }, [loadData, loadSuggestions]);
+  }, [loadSuggestions]);
 
   const handleDeleteMeal = useCallback(async (id: string) => {
     try {

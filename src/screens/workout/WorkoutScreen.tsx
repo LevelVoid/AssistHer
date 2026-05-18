@@ -13,9 +13,10 @@
 import React, {useEffect, useState, useCallback} from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  FlatList, Alert, RefreshControl, Modal, Pressable,
+  FlatList, Alert, RefreshControl, Modal, Pressable, Image,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import { Timer, Flame, Footprints, Star, Dumbbell, Activity, X, Play, Clock, Edit2, Trash2 } from 'lucide-react-native';
 import {Colors, Typography, Spacing} from '../../theme';
 import {getCurrentCyclePhase} from '../../models/stores/CycleDataStore';
 import {getUser} from '../../models/stores/UserStore';
@@ -24,7 +25,9 @@ import {syncTodayHealthData} from '../../services/health/HealthConnectService';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 import {getExercise} from '../../models/stores/ExerciseDataStore';
 import {ImageMap} from '../../assets/images/ImageMap';
-import {Image} from 'react-native';
+import WorkoutPlayerScreen, {PlayerExercise} from './WorkoutPlayerScreen';
+import CreateRoutineScreen from './CreateRoutineScreen';
+import {getUserRoutines, deleteUserRoutine, UserRoutine} from '../../models/stores/UserRoutineStore';
 
 // ── Routine type ──────────────────────────────────────────────────────────
 type RoutinePhase = 'menstrual' | 'follicular' | 'ovulation' | 'luteal' | 'unknown';
@@ -98,8 +101,15 @@ function getRoutinesForPhase(phase: string): ExploreRoutine[] {
   return sorted;
 }
 
-// ── Type emoji ────────────────────────────────────────────────────────────
-const typeEmoji: Record<string, string> = {yoga: '🧘', strength: '💪', mixed: '🏃'};
+// ── Type Icon ────────────────────────────────────────────────────────────
+const TypeIcon = ({type, color, size = 14}: {type: string; color: string; size?: number}) => {
+  switch (type) {
+    case 'yoga': return <Activity color={color} size={size} strokeWidth={2.5} />;
+    case 'strength': return <Dumbbell color={color} size={size} strokeWidth={2.5} />;
+    case 'mixed': return <Flame color={color} size={size} strokeWidth={2.5} />;
+    default: return <Activity color={color} size={size} strokeWidth={2.5} />;
+  }
+};
 const typeColor: Record<string, string> = {yoga: '#5C6BC0', strength: '#E53935', mixed: '#FF9800'};
 const phaseColor: Record<string, string> = {
   menstrual: Colors.menstrual, follicular: Colors.follicular,
@@ -107,11 +117,11 @@ const phaseColor: Record<string, string> = {
 };
 
 // ── Goal Card ─────────────────────────────────────────────────────────────
-function GoalCard({label, done, goal, unit, emoji}: {label: string; done: number; goal: number; unit: string; emoji: string}) {
+function GoalCard({label, done, goal, unit, icon}: {label: string; done: number; goal: number; unit: string; icon: React.ReactNode}) {
   const pct = goal > 0 ? Math.min(done / goal, 1) : 0;
   return (
     <View style={gc.card}>
-      <Text style={gc.emoji}>{emoji}</Text>
+      <View style={gc.iconWrap}>{icon}</View>
       <Text style={gc.done}>{Math.round(done)}</Text>
       <Text style={gc.unit}>{unit}</Text>
       <View style={gc.barTrack}>
@@ -129,7 +139,7 @@ const gc = StyleSheet.create({
     alignItems: 'center', marginHorizontal: 4,
     shadowColor: '#000', shadowOffset: {width: 0, height: 2}, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
   },
-  emoji: {fontSize: 24, marginBottom: 4},
+  iconWrap: {marginBottom: 6, opacity: 0.8},
   done: {...Typography.title1, color: Colors.textPrimary},
   unit: {...Typography.caption1, color: Colors.textTertiary},
   barTrack: {width: '90%', height: 5, borderRadius: 3, backgroundColor: Colors.divider, marginVertical: 6, overflow: 'hidden'},
@@ -140,19 +150,29 @@ const gc = StyleSheet.create({
 
 // ── Routine Card (Explore section) ────────────────────────────────────────
 function RoutineCard({routine, isRecommended, onPress}: {routine: ExploreRoutine; isRecommended: boolean; onPress: () => void}) {
+  const hash = routine.id.charCodeAt(0) + routine.id.charCodeAt(1);
+  const imgs = ['routine_9', 'routine_10', 'routine_11', 'routine_12', 'routine_13', 'routine_14', 'routine_15'];
+  const imgKey = imgs[hash % imgs.length];
+  const imgSrc = ImageMap[imgKey];
+
   return (
-    <TouchableOpacity style={[rc.card, isRecommended && rc.cardRec]} onPress={onPress} activeOpacity={0.85}>
-      <View style={rc.top}>
-        <View style={[rc.typeBadge, {backgroundColor: typeColor[routine.type] + '20'}]}>
-          <Text style={[rc.typeText, {color: typeColor[routine.type]}]}>{typeEmoji[routine.type]} {routine.type}</Text>
+    <TouchableOpacity style={rc.card} onPress={onPress} activeOpacity={0.85}>
+      <Image source={imgSrc} style={rc.image} resizeMode="cover" />
+      <View style={rc.content}>
+        <Text style={rc.name} numberOfLines={2}>{routine.name}</Text>
+        <Text style={rc.tagline} numberOfLines={3}>{routine.tagline}</Text>
+        <View style={rc.footer}>
+          <View style={rc.timeTag}>
+            <Clock color="#8A5A5E" size={10} strokeWidth={3} />
+            <Text style={rc.timeText}>{routine.durationMin} min</Text>
+          </View>
+          {isRecommended && (
+            <View style={rc.recTag}>
+              <Star color="#D4516A" size={10} fill="#D4516A" />
+              <Text style={rc.recText}>Recommended</Text>
+            </View>
+          )}
         </View>
-        {isRecommended && <View style={rc.recBadge}><Text style={rc.recText}>⭐ Recommended</Text></View>}
-      </View>
-      <Text style={rc.name}>{routine.name}</Text>
-      <Text style={rc.tagline} numberOfLines={2}>{routine.tagline}</Text>
-      <View style={rc.footer}>
-        <Text style={rc.duration}>⏱ {routine.durationMin} min</Text>
-        <Text style={rc.exCount}>{routine.exercises.length} exercises</Text>
       </View>
     </TouchableOpacity>
   );
@@ -160,38 +180,110 @@ function RoutineCard({routine, isRecommended, onPress}: {routine: ExploreRoutine
 
 const rc = StyleSheet.create({
   card: {
-    backgroundColor: Colors.cardBackground, borderRadius: 18, padding: Spacing.lg, marginBottom: Spacing.md,
-    shadowColor: '#000', shadowOffset: {width: 0, height: 2}, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2,
-    borderWidth: 1.5, borderColor: Colors.divider,
+    backgroundColor: Colors.cardBackground, // White (systemBackground)
+    borderRadius: 20,
+    marginBottom: Spacing.lg,
+    flexDirection: 'row',
+    height: 140, // Match iOS layout height
+    overflow: 'hidden',
+    shadowColor: '#000', shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.08, shadowRadius: 10, elevation: 3,
   },
-  cardRec: {borderColor: Colors.primary, borderWidth: 2},
-  top: {flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.sm},
-  typeBadge: {borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3},
-  typeText: {...Typography.caption1, fontWeight: '700', textTransform: 'capitalize'},
-  recBadge: {backgroundColor: `${Colors.primary}20`, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3},
-  recText: {...Typography.caption1, color: Colors.primary, fontWeight: '700'},
-  name: {...Typography.title3, color: Colors.textPrimary, marginBottom: 4},
-  tagline: {...Typography.footnote, color: Colors.textSecondary, lineHeight: 18},
-  footer: {flexDirection: 'row', justifyContent: 'space-between', marginTop: Spacing.md},
-  duration: {...Typography.caption1, color: Colors.textTertiary, fontWeight: '600'},
-  exCount: {...Typography.caption1, color: Colors.textTertiary},
+  image: {
+    width: 120,
+    height: 120,
+    marginLeft: 10,
+    marginTop: 10,
+    marginBottom: 10,
+    borderRadius: 20, // iOS rounded corner
+    backgroundColor: Colors.divider,
+  },
+  content: {
+    flex: 1,
+    paddingLeft: 8,
+    paddingRight: 8,
+    paddingTop: 16,
+    paddingBottom: 12,
+  },
+  name: {
+    ...Typography.body, // System 15pt
+    color: Colors.textPrimary,
+    fontWeight: '500',
+    marginBottom: 4,
+  },
+  tagline: {
+    ...Typography.caption1, // System 12pt
+    color: Colors.textSecondary,
+    marginBottom: 'auto',
+  },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  timeTag: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F5EDED',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 10,
+    height: 20,
+  },
+  timeIcon: {
+    fontSize: 10,
+    marginRight: 4,
+    color: '#8A5A5E',
+  },
+  timeText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: '#8A5A5E',
+  },
+  recTag: {
+    backgroundColor: '#FDEEF1',
+    borderWidth: 0.8,
+    borderColor: '#F2C0CB',
+    paddingHorizontal: 8,
+    borderRadius: 9,
+    height: 20,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: 4,
+  },
+  recText: {
+    fontSize: 10,
+    fontWeight: '500',
+    color: '#D4516A',
+  },
 });
 
 // ── Routine Detail Modal ──────────────────────────────────────────────────
-function RoutineDetailModal({routine, onClose}: {routine: ExploreRoutine | null; onClose: () => void}) {
+function RoutineDetailModal({routine, onClose, onStart}: {
+  routine: ExploreRoutine | null;
+  onClose: () => void;
+  onStart: (exercises: PlayerExercise[]) => void;
+}) {
   if (!routine) return null;
   return (
     <Modal visible={!!routine} animationType="slide" presentationStyle="pageSheet">
       <SafeAreaView style={rd.root}>
         <View style={rd.header}>
-          <TouchableOpacity onPress={onClose}><Text style={rd.close}>✕ Close</Text></TouchableOpacity>
+          <TouchableOpacity onPress={onClose} style={rd.closeBtn}>
+            <X color={Colors.textSecondary} size={20} />
+            <Text style={rd.close}>Close</Text>
+          </TouchableOpacity>
           <View style={[rd.typePill, {backgroundColor: typeColor[routine.type] + '20'}]}>
-            <Text style={[rd.typeText, {color: typeColor[routine.type]}]}>{typeEmoji[routine.type]} {routine.type}</Text>
+            <TypeIcon type={routine.type} color={typeColor[routine.type]} size={12} />
+            <Text style={[rd.typeText, {color: typeColor[routine.type]}]}>{routine.type}</Text>
           </View>
         </View>
         <ScrollView contentContainerStyle={rd.content}>
           <Text style={rd.name}>{routine.name}</Text>
-          <Text style={rd.meta}>⏱ {routine.durationMin} min · {routine.exercises.length} exercises</Text>
+          <View style={rd.metaRow}>
+            <Clock color={Colors.textSecondary} size={14} />
+            <Text style={rd.meta}>{routine.durationMin} min · {routine.exercises.length} exercises</Text>
+          </View>
           <Text style={rd.desc}>{routine.description}</Text>
           <Text style={rd.sectionTitle}>Exercises</Text>
           {routine.exercises.map((exName, i) => {
@@ -212,8 +304,21 @@ function RoutineDetailModal({routine, onClose}: {routine: ExploreRoutine | null;
               </View>
             );
           })}
-          <TouchableOpacity style={rd.startBtn} onPress={onClose}>
-            <Text style={rd.startBtnText}>Start Workout 🏃</Text>
+          <TouchableOpacity
+            style={rd.startBtn}
+            onPress={() => {
+              const players: PlayerExercise[] = routine.exercises.map(name => {
+                const info = getExercise(name);
+                const isCardio = info?.muscleGroup === 'cardio';
+                return isCardio
+                  ? {name, sets: 1, reps: 0, durationSeconds: 30}
+                  : {name, sets: 3, reps: 12};
+              });
+              onClose();
+              onStart(players);
+            }}>
+            <Text style={rd.startBtnText}>Start Workout</Text>
+            <Play color={Colors.white} size={18} fill={Colors.white} style={{marginLeft: 8}} />
           </TouchableOpacity>
         </ScrollView>
       </SafeAreaView>
@@ -223,35 +328,94 @@ function RoutineDetailModal({routine, onClose}: {routine: ExploreRoutine | null;
 
 const rd = StyleSheet.create({
   root: {flex: 1, backgroundColor: Colors.white},
-  header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center',
-    paddingHorizontal: Spacing.xl, paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider},
+  header: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: Colors.divider},
+  closeBtn: {flexDirection: 'row', alignItems: 'center', gap: 4},
   close: {...Typography.body, color: Colors.textSecondary},
-  typePill: {borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4},
+  typePill: {flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 12},
   typeText: {...Typography.caption1, fontWeight: '700', textTransform: 'capitalize'},
   content: {padding: Spacing.xl, paddingBottom: 60},
-  name: {...Typography.largeTitle, color: Colors.textPrimary, marginBottom: 6},
-  meta: {...Typography.callout, color: Colors.textTertiary, marginBottom: Spacing.md},
+  name: {...Typography.title2, color: Colors.textPrimary, marginBottom: 8},
+  metaRow: {flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: Spacing.md},
+  meta: {...Typography.callout, color: Colors.textSecondary, fontWeight: '600'},
   desc: {...Typography.body, color: Colors.textSecondary, lineHeight: 22, marginBottom: Spacing.xl},
   sectionTitle: {...Typography.title3, color: Colors.textPrimary, marginBottom: Spacing.md},
-  exRow: {flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.sm,
-    borderBottomWidth: 1, borderBottomColor: Colors.divider},
+  exRow: {flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.divider},
   exImage: {width: 60, height: 60, borderRadius: 8, marginRight: Spacing.md, backgroundColor: Colors.primaryLight},
-  exNum: {width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primary,
-    alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md},
+  exNum: {width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md},
   exNumText: {color: Colors.white, fontWeight: '700', fontSize: 16},
   exInfo: {flex: 1},
   exName: {...Typography.callout, color: Colors.textPrimary, fontWeight: '600', marginBottom: 2},
   exDesc: {...Typography.caption1, color: Colors.textSecondary, lineHeight: 16},
-  startBtn: {marginTop: Spacing.xl, backgroundColor: Colors.primary, borderRadius: 16,
-    paddingVertical: Spacing.lg, alignItems: 'center',
-    shadowColor: Colors.primary, shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.3, shadowRadius: 8, elevation: 4},
-  startBtnText: {...Typography.title3, color: Colors.white, fontWeight: '700'},
+  startBtn: {flexDirection: 'row', backgroundColor: Colors.primary, marginHorizontal: Spacing.xl, marginTop: Spacing.xl, padding: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center'},
+  startBtnText: {...Typography.title3, color: Colors.white, fontWeight: '600'},
+});
+
+// ── My Routines section ───────────────────────────────────────────────────
+function MyRoutineCard({routine, onStart, onEdit, onDelete}: {
+  routine: UserRoutine;
+  onStart: () => void;
+  onEdit: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <View style={mr.card}>
+      <Text style={mr.name} numberOfLines={1}>{routine.name}</Text>
+      <Text style={mr.meta}>{routine.exercises.length} exercises</Text>
+      <View style={mr.actions}>
+        <TouchableOpacity style={mr.startBtn} onPress={onStart}>
+          <Play color={Colors.white} size={14} fill={Colors.white} style={{marginRight: 4}} />
+          <Text style={mr.startTxt}>Start</Text>
+        </TouchableOpacity>
+        <TouchableOpacity style={mr.iconBtn} onPress={onEdit}>
+          <Edit2 color={Colors.textSecondary} size={16} />
+        </TouchableOpacity>
+        <TouchableOpacity style={mr.iconBtn} onPress={onDelete}>
+          <Trash2 color={Colors.textSecondary} size={16} />
+        </TouchableOpacity>
+      </View>
+    </View>
+  );
+}
+
+const mr = StyleSheet.create({
+  card: {backgroundColor: Colors.cardBackground, borderRadius: 16, padding: Spacing.md,
+    marginRight: Spacing.md, width: 180,
+    shadowColor: '#000', shadowOffset: {width: 0, height: 2}, shadowOpacity: 0.06, shadowRadius: 6, elevation: 2},
+  name: {...Typography.callout, color: Colors.textPrimary, fontWeight: '700', marginBottom: 4},
+  meta: {...Typography.caption1, color: Colors.textTertiary, marginBottom: Spacing.sm},
+  actions: {flexDirection: 'row', gap: 6},
+  startBtn: {flex: 1, flexDirection: 'row', backgroundColor: Colors.primary, borderRadius: 10,
+    paddingVertical: 6, alignItems: 'center', justifyContent: 'center'},
+  startTxt: {...Typography.caption1, color: Colors.white, fontWeight: '700'},
+  iconBtn: {backgroundColor: Colors.primaryLight, borderRadius: 10,
+    paddingHorizontal: 8, paddingVertical: 6, alignItems: 'center', justifyContent: 'center'},
+});
+
+function EmptyRoutines({onCreate}: {onCreate: () => void}) {
+  return (
+    <View style={em.card}>
+      <View style={em.iconWrap}>
+        <Dumbbell color={Colors.primary} size={28} />
+      </View>
+      <Text style={em.title}>Create Routine</Text>
+    </View>
+  );
+}
+const em = StyleSheet.create({
+  card: {
+    backgroundColor: `${Colors.primary}10`, padding: Spacing.xl, borderRadius: 16, alignItems: 'center',
+    borderWidth: 1.5, borderColor: Colors.primaryBorder, borderStyle: 'dashed',
+  },
+  iconWrap: {width: 56, height: 56, borderRadius: 28, backgroundColor: Colors.white, alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.sm, shadowColor: '#000', shadowOffset: {width: 0, height: 2}, shadowOpacity: 0.1, shadowRadius: 4, elevation: 2},
+  title: {...Typography.callout, color: Colors.primary, fontWeight: '700', marginBottom: 4},
+  subtitle: {...Typography.caption1, color: Colors.textSecondary},
 });
 
 // ── Main Screen ───────────────────────────────────────────────────────────
 export default function WorkoutScreen() {
   const [phase, setPhase] = useState('unknown');
   const [routines, setRoutines] = useState<ExploreRoutine[]>([]);
+  const [myRoutines, setMyRoutines] = useState<UserRoutine[]>([]);
   const [goalMin, setGoalMin] = useState(20);
   const [goalCal, setGoalCal] = useState(300);
   const [goalSteps, setGoalSteps] = useState(8000);
@@ -260,16 +424,18 @@ export default function WorkoutScreen() {
   const [doneSteps, setDoneSteps] = useState(0);
   const [selectedRoutine, setSelectedRoutine] = useState<ExploreRoutine | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [playerVisible, setPlayerVisible] = useState(false);
+  const [playerExercises, setPlayerExercises] = useState<PlayerExercise[]>([]);
+  const [playerRoutineName, setPlayerRoutineName] = useState('');
+  const [showCreate, setShowCreate] = useState(false);
+  const [editingRoutine, setEditingRoutine] = useState<UserRoutine | null>(null);
 
   const loadData = useCallback(async () => {
     try {
-      // 1. Load cycle phase
       const phaseInfo = await getCurrentCyclePhase();
       const currentPhase = phaseInfo?.phase ?? 'unknown';
       setPhase(currentPhase);
       setRoutines(getRoutinesForPhase(currentPhase));
-
-      // 2. Load workout goals from GoalEngine
       const user = await getUser();
       if (user) {
         const goals = generateGoals(user as any);
@@ -278,14 +444,12 @@ export default function WorkoutScreen() {
         setGoalCal(Math.round(wg.caloriesBurnedPerDay / 10) * 10);
         setGoalSteps(Math.round(wg.startingStepsPerDay / 100) * 100);
       }
-
-      // 3. Sync Health Connect data → DailyContext
       await syncTodayHealthData().catch(() => {});
-
-      // 4. Read today's activity from DailyContext
       const ctx = await getOrCreateTodayContext();
       setDoneSteps(ctx.steps ?? 0);
       setDoneCal(ctx.caloriesBurned ?? 0);
+      const saved = await getUserRoutines();
+      setMyRoutines(saved);
     } catch (e) {
       console.warn('[WorkoutScreen] loadData error:', e);
     }
@@ -298,6 +462,22 @@ export default function WorkoutScreen() {
     await loadData();
     setRefreshing(false);
   }, [loadData]);
+
+  const launchPlayer = useCallback((name: string, exs: PlayerExercise[]) => {
+    setPlayerRoutineName(name);
+    setPlayerExercises(exs);
+    setPlayerVisible(true);
+  }, []);
+
+  const handleDeleteMyRoutine = useCallback((id: string, name: string) => {
+    Alert.alert('Delete Routine', `Remove "${name}"?`, [
+      {text: 'Cancel', style: 'cancel'},
+      {text: 'Delete', style: 'destructive', onPress: async () => {
+        await deleteUserRoutine(id);
+        setMyRoutines(prev => prev.filter(r => r.id !== id));
+      }},
+    ]);
+  }, []);
 
   const phaseLabel: Record<string, string> = {
     menstrual: 'Menstrual', follicular: 'Follicular',
@@ -312,15 +492,50 @@ export default function WorkoutScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}>
 
-        {/* Section 0: Goal cards */}
         <View style={styles.goalRow}>
-          <GoalCard label="Duration"  done={doneMin}   goal={goalMin}   unit="min"  emoji="⏱️" />
-          <GoalCard label="Cals Burnt" done={doneCal}  goal={goalCal}   unit="kcal" emoji="🔥" />
-          <GoalCard label="Steps"     done={doneSteps} goal={goalSteps} unit="steps" emoji="👟" />
+          <GoalCard label="Activity" done={doneMin} goal={goalMin} unit="min" icon={<Timer color={Colors.primary} size={22} />} />
+          <GoalCard label="Burn" done={doneCal} goal={goalCal} unit="kcal" icon={<Flame color="#FF9800" size={22} />} />
+          <GoalCard label="Movement" done={doneSteps} goal={goalSteps} unit="steps" icon={<Footprints color="#4CAF50" size={22} />} />
         </View>
 
-        {/* Section 2: Phase-filtered explore routines */}
         <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>My Routines</Text>
+          <TouchableOpacity
+            style={styles.createBtn}
+            onPress={() => { setEditingRoutine(null); setShowCreate(true); }}>
+            <Text style={styles.createBtnText}>+ Create</Text>
+          </TouchableOpacity>
+        </View>
+        {myRoutines.length === 0 ? (
+          <TouchableOpacity
+            style={styles.emptyMyRoutines}
+            onPress={() => { setEditingRoutine(null); setShowCreate(true); }}>
+            <Text style={styles.emptyEmoji}>🏋️</Text>
+            <Text style={styles.emptyText}>Create your first routine</Text>
+          </TouchableOpacity>
+        ) : (
+          <FlatList
+            horizontal
+            data={myRoutines}
+            keyExtractor={r => r.id}
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{paddingBottom: Spacing.md}}
+            renderItem={({item}) => (
+              <MyRoutineCard
+                routine={item}
+                onStart={() => launchPlayer(
+                  item.name,
+                  item.exercises.map(e => ({name: e.exerciseName, sets: e.sets, reps: e.reps, durationSeconds: e.durationSeconds}))
+                )}
+                onEdit={() => { setEditingRoutine(item); setShowCreate(true); }}
+                onDelete={() => handleDeleteMyRoutine(item.id, item.name)}
+              />
+            )}
+          />
+        )}
+
+        {/* Section 2: Phase-filtered explore routines */}
+        <View style={[styles.sectionHeader, {marginTop: Spacing.sm}]}>
           <Text style={styles.sectionTitle}>Routines You Could Try</Text>
           {phase !== 'unknown' && (
             <View style={[styles.phasePill, {backgroundColor: phaseColor[phase] + '40'}]}>
@@ -341,7 +556,26 @@ export default function WorkoutScreen() {
         ))}
       </ScrollView>
 
-      <RoutineDetailModal routine={selectedRoutine} onClose={() => setSelectedRoutine(null)} />
+      <RoutineDetailModal
+        routine={selectedRoutine}
+        onClose={() => setSelectedRoutine(null)}
+        onStart={(exs) => launchPlayer(selectedRoutine!.name, exs)}
+      />
+
+      <WorkoutPlayerScreen
+        visible={playerVisible}
+        routineName={playerRoutineName}
+        exercises={playerExercises}
+        onClose={() => setPlayerVisible(false)}
+        onFinish={() => loadData()}
+      />
+
+      <CreateRoutineScreen
+        visible={showCreate}
+        editRoutine={editingRoutine}
+        onClose={() => setShowCreate(false)}
+        onSaved={() => loadData()}
+      />
     </SafeAreaView>
   );
 }
@@ -355,4 +589,11 @@ const styles = StyleSheet.create({
   sectionTitle: {...Typography.title3, color: Colors.textPrimary},
   phasePill: {borderRadius: 10, paddingHorizontal: 10, paddingVertical: 4},
   phaseText: {...Typography.caption1, fontWeight: '700'},
+  createBtn: {backgroundColor: Colors.primary, borderRadius: 10, paddingHorizontal: 14, paddingVertical: 6},
+  createBtnText: {...Typography.caption1, color: Colors.white, fontWeight: '700'},
+  emptyMyRoutines: {backgroundColor: Colors.cardBackground, borderRadius: 16,
+    padding: Spacing.xl, alignItems: 'center', marginBottom: Spacing.lg,
+    borderWidth: 1.5, borderColor: Colors.primaryBorder, borderStyle: 'dashed'},
+  emptyEmoji: {fontSize: 32, marginBottom: 8},
+  emptyText: {...Typography.callout, color: Colors.textTertiary},
 });
