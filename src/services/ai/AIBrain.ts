@@ -27,6 +27,9 @@ import {
   CASUAL_PHRASES,
 } from './prompts';
 import {buildContext} from './SharedContextEngine';
+import {LocalModelEngine} from './LocalModelEngine';
+import {modelDownloadService, MODEL_PATH} from './ModelDownloadService';
+import {classifyIntent, buildInstantResponse} from './IntentClassifier';
 
 // ── Engine type ────────────────────────────────────────────────────────────
 type EngineType = 'local' | 'cloud';
@@ -37,11 +40,11 @@ class AIBrain {
   private static instance: AIBrain;
 
   private cloudEngine: CloudModelEngine;
-  // Cloud chat history — maintains conversation across turns (mirrors cloudChatHistory in Swift)
+  // Cloud chat history — maintains conversation across turns
   private cloudChatHistory: ChatMessage[] = [];
 
-  // LocalModelEngine will be injected here in Phase 3 (llama.rn setup)
-  private localEngine: any | null = null;
+  // On-device Gemma engine (llama.rn)
+  private localEngine: LocalModelEngine | null = null;
 
   private constructor(groqApiKey: string) {
     this.cloudEngine = new CloudModelEngine(groqApiKey);
@@ -57,12 +60,29 @@ class AIBrain {
   // ── Engine selection (mirrors foundationModelsAvailable check) ───────────
 
   /**
-   * Check if the local Gemma model is ready.
-   * Phase 3: replaced with real llama.rn availability check.
-   * Returns false for now → all requests go to cloud.
+   * Returns true when the local Gemma model is downloaded and loaded.
+   * Falls back to cloud if not available.
    */
   private get localModelAvailable(): boolean {
-    return this.localEngine !== null;
+    return this.localEngine !== null && this.localEngine.isLoaded;
+  }
+
+  /**
+   * Attempt to initialise the local model if the GGUF is already on disk.
+   * Called once at startup — silent failure routes to cloud.
+   */
+  async tryInitLocalModel(): Promise<void> {
+    try {
+      const downloaded = await modelDownloadService.isModelDownloaded();
+      if (!downloaded) return;
+      const engine = new LocalModelEngine(MODEL_PATH);
+      await engine.load();
+      this.localEngine = engine;
+      console.log('[AIBrain] Local Gemma engine ready ✓');
+    } catch (e) {
+      console.warn('[AIBrain] Local model init failed, using cloud:', e);
+      this.localEngine = null;
+    }
   }
 
   get activeEngine(): EngineType {
@@ -86,54 +106,62 @@ class AIBrain {
    * 3. Route to local engine if available, else cloud
    * 4. Maintain multi-turn history on cloud path
    */
-  async sendChatMessage(text: string, context: string): Promise<{reply: string; engine: EngineType}> {
+  /**
+   * Send a chat message and get a response.
+   * Priority:
+   *   1. Intent fast-path  → instant answer (0ms, no Gemma)
+   *   2. Local Gemma       → on-device inference with streaming
+   *   3. Cloud fallback    → Groq API
+   */
+  async sendChatMessage(
+    text: string,
+    context: string,
+    onToken?: (token: string) => void,
+  ): Promise<{reply: string; engine: EngineType}> {
+
+    // ── 1. Intent fast-path (0ms) ─────────────────────────────────────────
+    const classified = classifyIntent(text);
+    const instantReply = buildInstantResponse(classified.intent, context);
+    if (instantReply) {
+      console.log('[AIBrain] Fast-path:', classified.intent, '(0ms, no Gemma)');
+      return {reply: instantReply, engine: 'local'};
+    }
+
+    // ── 2. Build message for Gemma / cloud ───────────────────────────────
     const trimmed = text.toLowerCase().trim();
-    const wordCount = trimmed.split(/\s+/).filter(Boolean).length;
+    const isPeriodQuestion =
+      trimmed.includes('period') ||
+      trimmed.includes('next cycle') ||
+      trimmed.includes('ovulat');
 
-    const isCasual =
-      CASUAL_PHRASES.some(p => trimmed === p || trimmed.startsWith(p + ' ')) ||
-      wordCount <= 2;
-
-    // Build contextual message (same structure as Swift)
-    let contextualMessage: string;
-    if (isCasual) {
-      contextualMessage = text;
-    } else {
-      // Period question hint — extract relevant cycle line from context
-      const isPeriodQuestion =
-        trimmed.includes('period') ||
-        trimmed.includes('next cycle') ||
-        trimmed.includes('ovulat');
-
-      let periodHint = '';
-      if (isPeriodQuestion) {
-        const periodMatch = context.match(/Next period:.*$/m);
-        if (periodMatch) {
-          periodHint = `\n[Relevant data: ${periodMatch[0]}]`;
-        }
+    let periodHint = '';
+    if (isPeriodQuestion) {
+      const periodMatch = context.match(/Next period:.*$/m);
+      if (periodMatch) {
+        periodHint = `\n[Relevant data: ${periodMatch[0]}]`;
       }
+    }
 
-      contextualMessage = `[BACKGROUND HEALTH DATA — use only if relevant to the question below:]
+    const contextualMessage = `[BACKGROUND HEALTH DATA — use only if relevant:]
 ${context}${periodHint}
 [END BACKGROUND DATA]
+User: ${text}`;
 
-User's question: ${text}`;
-    }
-
-    // ── Route to engine ───────────────────────────────────────────────────
-
-    // Local path (Phase 3: will use llama.rn)
+    // ── 3. Local Gemma path ───────────────────────────────────────────────
     if (this.localModelAvailable) {
       try {
-        const reply = await this.localEngine.chat(CHAT_SYSTEM_PROMPT, contextualMessage);
+        const reply = await this.localEngine!.chat(
+          CHAT_SYSTEM_PROMPT,
+          contextualMessage,
+          onToken,
+        );
         return {reply, engine: 'local'};
-      } catch (error) {
-        console.warn('[AIBrain] Local engine failed, falling back to cloud:', error);
-        // Fall through to cloud
+      } catch (error: any) {
+        console.warn('[AIBrain] Local chat failed, falling back to cloud:', error?.message);
       }
     }
 
-    // Cloud path (mirrors cloudChatHistory management in Swift)
+    // ── 4. Cloud path ─────────────────────────────────────────────────────
     if (this.cloudChatHistory.length === 0) {
       this.cloudChatHistory = [{role: 'system', content: CHAT_SYSTEM_PROMPT}];
     }
@@ -144,7 +172,6 @@ User's question: ${text}`;
       this.cloudChatHistory.push({role: 'assistant', content: reply});
       return {reply, engine: 'cloud'};
     } catch (error) {
-      // Roll back the user message on failure (mirrors Swift behaviour)
       this.cloudChatHistory.pop();
       throw error;
     }
@@ -159,13 +186,14 @@ User's question: ${text}`;
   async generateMealRecommendations(
     context: string,
   ): Promise<{output: MealRecommendationOutput; engine: EngineType}> {
-    // Local path (Phase 3)
+    // Local path (on-device Gemma) — 60s timeout, auto-fallback to cloud
     if (this.localModelAvailable) {
       try {
-        const output = await this.localEngine.generateStructuredJSON('meals', context);
+        const output = await this.localEngine!.generateMealJSON(context);
         return {output, engine: 'local'};
-      } catch (error) {
-        console.warn('[AIBrain] Local meal generation failed, falling back to cloud:', error);
+      } catch (error: any) {
+        const reason = error?.message?.includes('timed out') ? 'TIMEOUT' : 'ERROR';
+        console.warn(`[AIBrain] Local meals ${reason}, falling back to cloud:`, error?.message);
       }
     }
 
@@ -184,13 +212,14 @@ User's question: ${text}`;
   async generateDailyGoals(
     context: string,
   ): Promise<{output: DailyGoalsOutput; engine: EngineType}> {
-    // Local path (Phase 3)
+    // Local path (on-device Gemma) — 30s timeout, auto-fallback to cloud
     if (this.localModelAvailable) {
       try {
-        const output = await this.localEngine.generateStructuredJSON('goals', context);
+        const output = await this.localEngine!.generateGoalsJSON(context);
         return {output, engine: 'local'};
-      } catch (error) {
-        console.warn('[AIBrain] Local goals generation failed, falling back to cloud:', error);
+      } catch (error: any) {
+        const reason = error?.message?.includes('timed out') ? 'TIMEOUT' : 'ERROR';
+        console.warn(`[AIBrain] Local goals ${reason}, falling back to cloud:`, error?.message);
       }
     }
 
@@ -205,10 +234,13 @@ User's question: ${text}`;
   // build context strings. Mirrors the implicit context injection in iOS
   // where SharedContextEngine.shared was called inside the VC before dispatch.
 
-  /** Chat with auto-built health context — used by ChatbotScreen */
-  async chat(text: string): Promise<{reply: string; engine: EngineType}> {
+  /** Chat with auto-built health context + optional streaming callback */
+  async chat(
+    text: string,
+    onToken?: (token: string) => void,
+  ): Promise<{reply: string; engine: EngineType}> {
     const context = await buildContext();
-    return this.sendChatMessage(text, context);
+    return this.sendChatMessage(text, context, onToken);
   }
 
   /** Meal recommendations with auto-built context — used by DietScreen */
@@ -227,23 +259,32 @@ User's question: ${text}`;
 
   resetChat(): void {
     this.cloudChatHistory = [];
-    // Phase 3: also reset localEngine session
   }
 
-  // ── Phase 3: Local engine injection ───────────────────────────────────
+  // ── Local engine control (called by ChatbotScreen) ──────────────────────
 
-  /**
-   * Called by LocalModelEngine once Gemma 4 E2B is loaded.
-   * This wires in the on-device engine without restarting the app.
-   */
-  setLocalEngine(engine: any): void {
+  /** Load local Gemma model from a given path (e.g. after download) */
+  async loadLocalModel(path: string): Promise<void> {
+    const engine = new LocalModelEngine(path);
+    await engine.load();
     this.localEngine = engine;
     console.log('[AIBrain] Local engine registered — switching to on-device AI');
   }
 
-  clearLocalEngine(): void {
+  /** Unload local model (to free RAM) */
+  async unloadLocalModel(): Promise<void> {
+    await this.localEngine?.release();
     this.localEngine = null;
     console.log('[AIBrain] Local engine cleared — falling back to cloud');
+  }
+
+  /** @deprecated Use loadLocalModel / unloadLocalModel */
+  setLocalEngine(engine: any): void {
+    this.localEngine = engine;
+  }
+
+  clearLocalEngine(): void {
+    this.localEngine = null;
   }
 }
 

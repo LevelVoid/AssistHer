@@ -22,7 +22,7 @@ type ProgressCallback = (progress: DownloadProgress) => void;
 type StatusCallback = (status: ModelStatus) => void;
 
 // ── Download Service (singleton) ──────────────────────────────────────────
-class ModelDownloadService {
+export class ModelDownloadService {
   private downloadJob: RNFS.DownloadResult | null = null;
   private progressCb: ProgressCallback | null = null;
   private statusCb: StatusCallback | null = null;
@@ -70,7 +70,6 @@ class ModelDownloadService {
       const download = RNFS.downloadFile({
         fromUrl: GEMMA_MODEL_CONFIG.downloadUrl,
         toFile: MODEL_PATH,
-        jobId,
         background: true,
         discretionary: false,
         cacheable: false,

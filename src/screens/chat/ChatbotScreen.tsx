@@ -34,6 +34,8 @@ import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Colors, Typography, Spacing} from '../../theme';
 import {aiBrain} from '../../services/ai/AIBrain';
 import {saveChatMessage, loadTodayMessages} from '../../models/stores/ChatMessageStore';
+import {modelDownloadService, ModelDownloadService} from '../../services/ai/ModelDownloadService';
+import {GEMMA_MODEL_CONFIG, type ModelStatus} from '../../services/ai/LocalModelEngine';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 interface Message {
@@ -43,7 +45,75 @@ interface Message {
   timestamp: number;
 }
 
-// ── Quick prompts (mirrors ChatbotViewController.quickPrompts) ─────────────
+// ── Model Banner — mirrors iOS ChatbotViewController download UI ───────────
+function ModelBanner({
+  status,
+  progress,
+  onDownload,
+  onUnload,
+}: {
+  status: ModelStatus;
+  progress: number;
+  onDownload: () => void;
+  onUnload: () => void;
+}) {
+  if (status === 'ready') {
+    return (
+      <View style={mb.bar}>
+        <View style={mb.dotOn} />
+        <Text style={mb.label}>On-device · {GEMMA_MODEL_CONFIG.name}</Text>
+        <TouchableOpacity onPress={onUnload} style={mb.action}>
+          <Text style={mb.actionText}>Free RAM</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+  if (status === 'downloading') {
+    return (
+      <View style={mb.bar}>
+        <ActivityIndicator size="small" color={Colors.primary} style={{marginRight: 8}} />
+        <Text style={mb.label}>Downloading Gemma… {progress}%</Text>
+        <View style={mb.progressTrack}>
+          <View style={[mb.progressFill, {width: `${progress}%`}]} />
+        </View>
+      </View>
+    );
+  }
+  if (status === 'loading') {
+    return (
+      <View style={mb.bar}>
+        <ActivityIndicator size="small" color={Colors.primary} style={{marginRight: 8}} />
+        <Text style={mb.label}>Loading model into memory…</Text>
+      </View>
+    );
+  }
+  // not_downloaded / error
+  return (
+    <TouchableOpacity style={mb.bar} onPress={onDownload} activeOpacity={0.8}>
+      <View style={mb.dotOff} />
+      <Text style={mb.label}>Cloud mode · Tap to enable on-device AI</Text>
+      <Text style={mb.download}>↓ {ModelDownloadService.formatBytes(GEMMA_MODEL_CONFIG.sizeBytes)}</Text>
+    </TouchableOpacity>
+  );
+}
+
+const mb = StyleSheet.create({
+  bar: {
+    flexDirection: 'row', alignItems: 'center', paddingHorizontal: Spacing.lg,
+    paddingVertical: 8, backgroundColor: Colors.cardBackground,
+    borderBottomWidth: 1, borderBottomColor: Colors.divider, gap: 8,
+  },
+  dotOn: {width: 8, height: 8, borderRadius: 4, backgroundColor: '#4CAF50'},
+  dotOff: {width: 8, height: 8, borderRadius: 4, backgroundColor: Colors.textTertiary},
+  label: {...Typography.caption1, color: Colors.textSecondary, flex: 1},
+  action: {paddingHorizontal: 8, paddingVertical: 3, borderRadius: 8, backgroundColor: Colors.primaryLight},
+  actionText: {...Typography.caption1, color: Colors.primary, fontWeight: '700'},
+  download: {...Typography.caption1, color: Colors.primary, fontWeight: '600'},
+  progressTrack: {height: 3, flex: 1, backgroundColor: Colors.divider, borderRadius: 2, overflow: 'hidden'},
+  progressFill: {height: 3, backgroundColor: Colors.primary, borderRadius: 2},
+});
+
+// ── Quick prompts ─────────────────────────────────────────────────────────
 const QUICK_PROMPTS = [
   'What should I eat today?',
   'Why do I have cramps?',
@@ -162,6 +232,24 @@ export default function ChatbotScreen() {
   const [isTyping, setIsTyping] = useState(false);
   const [showQuickPrompts, setShowQuickPrompts] = useState(true);
 
+  // Model state
+  const [modelStatus, setModelStatus] = useState<ModelStatus>('not_downloaded');
+  const [downloadProgress, setDownloadProgress] = useState(0);
+
+  // Check model status on mount and try to auto-load if already downloaded
+  useEffect(() => {
+    modelDownloadService.onStatusChange(setModelStatus);
+    modelDownloadService.onProgress(p => setDownloadProgress(p.percent));
+    modelDownloadService.getStatus().then(async s => {
+      setModelStatus(s);
+      if (s === 'ready') {
+        setModelStatus('loading');
+        await aiBrain.tryInitLocalModel();
+        setModelStatus(aiBrain.activeEngine === 'local' ? 'ready' : 'not_downloaded');
+      }
+    });
+  }, []);
+
   // Load persisted today's messages from WatermelonDB on mount
   useEffect(() => {
     (async () => {
@@ -215,40 +303,70 @@ export default function ChatbotScreen() {
     };
     setMessages(prev => [...prev, userMsg]);
     scrollToBottom();
-
-    // Persist user message
     saveChatMessage('user', text).catch(() => {});
 
-    // Show typing indicator
+    // Create a streaming AI bubble with empty text — it will fill in live
+    const streamingId = (Date.now() + 1).toString();
+    const streamingMsg: Message = {
+      id: streamingId,
+      text: '',
+      sender: 'ai',
+      timestamp: Date.now(),
+    };
+
     setIsTyping(true);
+    // Add the empty streaming bubble immediately
+    setMessages(prev => [...prev, streamingMsg]);
     scrollToBottom();
 
-    try {
-      // aiBrain.chat() auto-builds context via SharedContextEngine
-      const {reply} = await aiBrain.chat(text);
+    // Accumulate streamed text in a ref so closure has access
+    let accumulated = '';
 
+    try {
+      const {reply} = await aiBrain.chat(text, (token: string) => {
+        // Called for each token as Gemma generates it
+        accumulated += token;
+        // Update the streaming bubble in-place
+        setMessages(prev =>
+          prev.map(m =>
+            m.id === streamingId ? {...m, text: accumulated} : m,
+          ),
+        );
+        scrollToBottom();
+      });
+
+      // Finalise: replace streaming bubble with cleaned full reply
       setIsTyping(false);
-      const aiMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        text: reply,
-        sender: 'ai',
-        timestamp: Date.now(),
-      };
-      setMessages(prev => [...prev, aiMsg]);
-      saveChatMessage('assistant', reply).catch(() => {});
+      setMessages(prev =>
+        prev.map(m =>
+          m.id === streamingId ? {...m, text: reply || accumulated} : m,
+        ),
+      );
+      saveChatMessage('assistant', reply || accumulated).catch(() => {});
       scrollToBottom();
-    } catch {
+
+    } catch (err: any) {
       setIsTyping(false);
-      const errMsg: Message = {
-        id: (Date.now() + 1).toString(),
-        text: "I'm having trouble connecting right now. Please check your internet and try again.",
-        sender: 'ai',
-        timestamp: Date.now(),
-      };
-      setMessages(prev => [...prev, errMsg]);
+      const errorDetail = err?.message || 'Unknown error';
+      console.error('[ChatbotScreen] AI error:', errorDetail, err);
+
+      let displayError: string;
+      if (errorDetail.includes('Model not loaded')) {
+        displayError = 'Gemma is not loaded yet. Tap the banner at the top to download and load it.';
+      } else {
+        displayError = `Something went wrong: ${errorDetail}`;
+      }
+
+      // Replace streaming bubble with error
+      setMessages(prev =>
+        prev.map(m =>
+          m.id === streamingId ? {...m, text: displayError} : m,
+        ),
+      );
       scrollToBottom();
     }
   }, [scrollToBottom]);
+
 
   const handleClearChat = useCallback(() => {
     Alert.alert('Clear Chat', 'Start a new conversation with Adira?', [
@@ -277,18 +395,66 @@ export default function ChatbotScreen() {
     // Subtle feedback — no Alert needed (matches iOS which just shows copy in context menu)
   }, []);
 
+  const handleDownloadModel = useCallback(() => {
+    Alert.alert(
+      'Download On-Device AI',
+      `Download ${GEMMA_MODEL_CONFIG.name} (~${ModelDownloadService.formatBytes(GEMMA_MODEL_CONFIG.sizeBytes)}) for private, offline AI? Requires Wi-Fi recommended.`,
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Download',
+          onPress: async () => {
+            try {
+              setModelStatus('downloading');
+              const path = await modelDownloadService.download();
+              setModelStatus('loading');
+              await aiBrain.loadLocalModel(path);
+              setModelStatus('ready');
+            } catch (e) {
+              setModelStatus('not_downloaded');
+              Alert.alert('Download Failed', 'Could not download the model. Please check your connection.');
+            }
+          },
+        },
+      ],
+    );
+  }, []);
+
+  const handleUnloadModel = useCallback(() => {
+    Alert.alert('Free RAM', 'Unload the on-device model and switch back to cloud AI?', [
+      {text: 'Cancel', style: 'cancel'},
+      {
+        text: 'Unload',
+        onPress: async () => {
+          await aiBrain.unloadLocalModel();
+          setModelStatus('not_downloaded');
+        },
+      },
+    ]);
+  }, []);
+
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       {/* Nav bar */}
       <View style={styles.navBar}>
         <View>
           <Text style={styles.navTitle}>Adira</Text>
-          <Text style={styles.navSubtitle}>PCOS Coach • Online</Text>
+          <Text style={styles.navSubtitle}>
+            {modelStatus === 'ready' ? 'PCOS Coach • On-device 🟢' : 'PCOS Coach • Online'}
+          </Text>
         </View>
         <TouchableOpacity onPress={handleClearChat} style={styles.clearBtn}>
           <Text style={styles.clearBtnText}>↺</Text>
         </TouchableOpacity>
       </View>
+
+      {/* Model status banner */}
+      <ModelBanner
+        status={modelStatus}
+        progress={downloadProgress}
+        onDownload={handleDownloadModel}
+        onUnload={handleUnloadModel}
+      />
 
       <KeyboardAvoidingView
         style={styles.flex}
