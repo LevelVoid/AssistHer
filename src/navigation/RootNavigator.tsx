@@ -10,7 +10,7 @@ import {TouchableOpacity} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import {SunDim, Utensils, Dumbbell, CircleUserRound} from 'lucide-react-native';
+import {SunDim, Utensils, CircleUserRound, MessageCircleHeart} from 'lucide-react-native';
 
 import {Colors} from '../theme';
 import {useAppStore} from '../stores/appStore';
@@ -18,7 +18,6 @@ import {useAppStore} from '../stores/appStore';
 // ── Screens ───────────────────────────────────────────────────────────────
 import HomeScreen from '../screens/home/HomeScreen';
 import DietScreen from '../screens/diet/DietScreen';
-import WorkoutScreen from '../screens/workout/WorkoutScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import ChatbotScreen from '../screens/chat/ChatbotScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
@@ -52,20 +51,10 @@ export type DietStackParamList = {
   NutritionChart: undefined;
 };
 
-export type WorkoutStackParamList = {
-  WorkoutMain: undefined;
-  RoutinePreview: {routineId: string};
-  WorkoutPlayer: {routineId: string};
-  CreateRoutine: undefined;
-  WorkoutCalendar: undefined;
-  WorkoutSummary: {workoutId: string};
-};
-
 const RootStack = createNativeStackNavigator<RootStackParamList>();
 const Tab = createBottomTabNavigator();
 const HomeStack = createNativeStackNavigator<HomeStackParamList>();
 const DietStackNav = createNativeStackNavigator<DietStackParamList>();
-const WorkoutStackNav = createNativeStackNavigator<WorkoutStackParamList>();
 
 // ── Stack navigators per tab ─────────────────────────────────────────────
 
@@ -122,20 +111,11 @@ function DietStackScreen() {
   );
 }
 
-function WorkoutStackScreen() {
+function ChatbotStackScreen() {
   return (
-    <WorkoutStackNav.Navigator
-      screenOptions={{
-        headerStyle: {backgroundColor: Colors.primaryLight},
-        headerTintColor: Colors.textPrimary,
-        headerShadowVisible: false,
-      }}>
-      <WorkoutStackNav.Screen
-        name="WorkoutMain"
-        component={WorkoutScreen}
-        options={{headerTitle: 'Workout'}}
-      />
-    </WorkoutStackNav.Navigator>
+    <HomeStack.Navigator screenOptions={{headerShown: false}}>
+      <HomeStack.Screen name="Chatbot" component={ChatbotScreen} />
+    </HomeStack.Navigator>
   );
 }
 
@@ -160,11 +140,20 @@ function MainTabs() {
         },
       }}>
       <Tab.Screen
-        name="Today"
+        name="Symptoms"
         component={HomeStackScreen}
         options={{
           tabBarIcon: ({color, size}) => (
             <SunDim size={size} color={color} />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Adira"
+        component={ChatbotStackScreen}
+        options={{
+          tabBarIcon: ({color, size}) => (
+            <MessageCircleHeart size={size} color={color} />
           ),
         }}
       />
@@ -174,15 +163,6 @@ function MainTabs() {
         options={{
           tabBarIcon: ({color, size}) => (
             <Utensils size={size} color={color} />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Workout"
-        component={WorkoutStackScreen}
-        options={{
-          tabBarIcon: ({color, size}) => (
-            <Dumbbell size={size} color={color} />
           ),
         }}
       />

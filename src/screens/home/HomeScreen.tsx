@@ -278,8 +278,6 @@ const sy = StyleSheet.create({
 function QuickActions({navigation}: {navigation: any}) {
   const actions = [
     {label: 'Diet', icon: <Utensils color="#e8624a" size={24} />, tab: 'Diet'},
-    {label: 'Workout', icon: <Dumbbell color="#F28111" size={24} />, tab: 'Workout'},
-    {label: 'Chat', icon: <MessageCircle color={Colors.primary} size={24} />, tab: 'Chat'},
   ];
 
   return (
@@ -551,14 +549,6 @@ export default function HomeScreen() {
         onClose={() => setShowLoggerModal(false)}
         onLog={handleSymptomLog}
       />
-
-      {/* Chat FAB — bottom right */}
-      <TouchableOpacity
-        style={styles.fab}
-        activeOpacity={0.85}
-        onPress={() => (navigation as any).navigate('Chatbot')}>
-        <MessageCircleHeart size={26} color={Colors.white} />
-      </TouchableOpacity>
     </SafeAreaView>
   );
 }
