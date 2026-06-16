@@ -156,6 +156,19 @@ export const EXERCISES: Record<string, Exercise> = {
     variations: ["Romanian deadlift","Sumo deadlift"],
     commonMistakes: ["Rounding lower back","Jerking the bar off the floor","Hyperextending at the top"]
   },
+  "Malasana": {
+    name: "Malasana",
+    muscleGroup: "mobility",
+    equipment: "none",
+    image: "malasana",
+    instructions: "Squat down with feet hip-width apart, bringing palms together at the heart.",
+    gifUrl: "malasanagif.gif",
+    level: "Beginner",
+    tempo: "Hold 20–40s",
+    form: ["Keep spine straight", "Heels on the floor if possible"],
+    variations: ["Supported Malasana with block"],
+    commonMistakes: ["Rounding the back", "Lifting heels too high"]
+  },
   "Downward Dog": {
     name: "Downward Dog",
     muscleGroup: "mobility",

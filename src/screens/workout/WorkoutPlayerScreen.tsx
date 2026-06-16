@@ -22,6 +22,7 @@ import { X, Turtle, Footprints, Rabbit, Play, Pause, ChevronLeft, ChevronRight, 
 import {Colors, Typography, Spacing} from '../../theme';
 import {getExercise} from '../../models/stores/ExerciseDataStore';
 import {ImageMap} from '../../assets/images/ImageMap';
+import GifImage from '../../components/GifImage';
 import {saveCompletedWorkout, estimateCalories} from '../../models/stores/UserRoutineStore';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 
@@ -150,10 +151,11 @@ export default function WorkoutPlayerScreen({
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
+  const hasTimeLeft = timeLeft > 0;
   // Countdown timer
   useEffect(() => {
     timerRef.current && clearInterval(timerRef.current);
-    if (!visible || isPaused || showRest || timeLeft <= 0) return;
+    if (!visible || isPaused || showRest || !hasTimeLeft) return;
     timerRef.current = setInterval(() => {
       setTimeLeft(t => {
         if (t <= 1) { clearInterval(timerRef.current!); handleTimerDone(); return 0; }
@@ -162,7 +164,7 @@ export default function WorkoutPlayerScreen({
     }, 1000);
     return () => { timerRef.current && clearInterval(timerRef.current); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, isPaused, showRest, exIdx, setIdx]);
+  }, [visible, isPaused, showRest, exIdx, setIdx, hasTimeLeft]);
 
   const markSetComplete = useCallback(() => {
     setCompletedSets(prev => {
@@ -263,8 +265,12 @@ export default function WorkoutPlayerScreen({
     return `${m > 0 ? `${m}:` : ''}${String(sec).padStart(2, '0')}`;
   };
 
-  const imageKey = exData?.image ? exData.image.replace(/ /g, '_') : null;
-  const imgSrc = imageKey && ImageMap[imageKey] ? ImageMap[imageKey] : null;
+  // Use GIF as primary (animated), fall back to static PNG
+  const gifKey = exData?.gifUrl ? exData.gifUrl.replace('.gif', '') : null;
+  const staticKey = exData?.image ? exData.image.replace(/ /g, '_') : null;
+  const gifSrc = gifKey && ImageMap[gifKey] ? ImageMap[gifKey] : null;
+  const staticSrc = staticKey && ImageMap[staticKey] ? ImageMap[staticKey] : null;
+  const imgSrc = gifSrc ?? staticSrc;
 
   if (!visible) return null;
 
@@ -291,15 +297,21 @@ export default function WorkoutPlayerScreen({
           />
         </View>
 
-        <ScrollView contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
-          {/* Exercise image */}
-          {imgSrc ? (
-            <Image source={imgSrc} style={s.exImage} resizeMode="contain" />
-          ) : (
-            <View style={s.exImagePlaceholder}>
-              <Dumbbell color={Colors.textTertiary} size={64} />
-            </View>
-          )}
+        <ScrollView style={{ flex: 1 }} contentContainerStyle={s.content} showsVerticalScrollIndicator={false}>
+          {/* Exercise GIF / image */}
+          <View style={s.exImageCard}>
+            {imgSrc ? (
+              gifSrc ? (
+                <GifImage source={imgSrc} style={s.exImage} resizeMode="contain" />
+              ) : (
+                <Image source={imgSrc} style={s.exImage} resizeMode="contain" />
+              )
+            ) : (
+              <View style={[s.exImage, s.exImagePlaceholder]}>
+                <Dumbbell color={Colors.textTertiary} size={64} />
+              </View>
+            )}
+          </View>
 
           {/* Exercise name + position */}
           <Text style={s.exName}>{ex?.name}</Text>
@@ -395,10 +407,23 @@ const s = StyleSheet.create({
 
   content: {paddingHorizontal: Spacing.lg, paddingBottom: 20, alignItems: 'center'},
 
-  exImage: {width: 220, height: 180, borderRadius: 20, marginBottom: Spacing.lg, marginTop: Spacing.md},
+  exImageCard: {
+    width: '100%',
+    height: 240,
+    borderRadius: 24,
+    overflow: 'hidden',
+    backgroundColor: Colors.cardBackground,
+    marginBottom: Spacing.lg,
+    marginTop: Spacing.sm,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 4},
+    shadowOpacity: 0.08,
+    shadowRadius: 12,
+    elevation: 3,
+  },
+  exImage: {width: '100%', height: '100%'},
   exImagePlaceholder: {
-    width: 220, height: 180, borderRadius: 20, backgroundColor: Colors.cardBackground,
-    alignItems: 'center', justifyContent: 'center', marginBottom: Spacing.lg, marginTop: Spacing.md,
+    flex: 1, alignItems: 'center', justifyContent: 'center',
   },
 
   exName: {...Typography.largeTitle, color: Colors.textPrimary, textAlign: 'center', marginBottom: 4},
@@ -428,7 +453,7 @@ const s = StyleSheet.create({
   paceTxtActive: {color: Colors.primary},
 
   instructions: {...Typography.caption1, color: Colors.textSecondary, textAlign: 'center',
-    lineHeight: 18, paddingHorizontal: Spacing.md},
+    lineHeight: 18, paddingHorizontal: Spacing.md, marginBottom: Spacing.xl},
 
   controls: {
     flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',

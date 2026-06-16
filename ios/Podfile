@@ -5,6 +5,8 @@ require Pod::Executable.execute_command('node', ['-p',
     {paths: [process.argv[1]]},
   )', __dir__]).strip
 
+source 'https://cdn.cocoapods.org/'
+
 platform :ios, min_ios_version_supported
 prepare_react_native_project!
 
@@ -16,6 +18,9 @@ end
 
 target 'AdiraAndroid' do
   config = use_native_modules!
+
+  # WatermelonDB requires @nozbe/simdjson (NPM-vendored), NOT the CocoaPods trunk version
+  pod 'simdjson', :path => '../node_modules/@nozbe/simdjson'
 
   use_react_native!(
     :path => config[:reactNativePath],

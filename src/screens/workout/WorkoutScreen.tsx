@@ -27,6 +27,7 @@ import { getExercise } from '../../models/stores/ExerciseDataStore';
 import { ImageMap } from '../../assets/images/ImageMap';
 import WorkoutPlayerScreen, { PlayerExercise } from './WorkoutPlayerScreen';
 import CreateRoutineScreen from './CreateRoutineScreen';
+import GifImage from '../../components/GifImage';
 import { getUserRoutines, deleteUserRoutine, UserRoutine } from '../../models/stores/UserRoutineStore';
 
 // ── Routine type ──────────────────────────────────────────────────────────
@@ -288,12 +289,19 @@ function RoutineDetailModal({ routine, onClose, onStart }: {
           <Text style={rd.sectionTitle}>Exercises</Text>
           {routine.exercises.map((exName, i) => {
             const ex = getExercise(exName);
-            const imageKey = ex?.image ? ex.image.replace(/ /g, '_') : null;
-            const imgSrc = imageKey && ImageMap[imageKey] ? ImageMap[imageKey] : null;
+            const gifKey = ex?.gifUrl ? ex.gifUrl.replace('.gif', '') : null;
+            const staticKey = ex?.image ? ex.image.replace(/ /g, '_') : null;
+            const gifSrc = gifKey && ImageMap[gifKey] ? ImageMap[gifKey] : null;
+            const staticSrc = staticKey && ImageMap[staticKey] ? ImageMap[staticKey] : null;
+            const imgSrc = gifSrc ?? staticSrc;
             return (
               <View key={i} style={rd.exRow}>
                 {imgSrc ? (
-                  <Image source={imgSrc} style={rd.exImage} resizeMode="contain" />
+                  gifSrc ? (
+                    <GifImage source={imgSrc} style={rd.exImage} resizeMode="contain" />
+                  ) : (
+                    <Image source={imgSrc} style={rd.exImage} resizeMode="contain" />
+                  )
                 ) : (
                   <View style={rd.exNum}><Text style={rd.exNumText}>{i + 1}</Text></View>
                 )}
@@ -339,12 +347,12 @@ const rd = StyleSheet.create({
   meta: { ...Typography.callout, color: Colors.textSecondary, fontWeight: '600' },
   desc: { ...Typography.body, color: Colors.textSecondary, lineHeight: 22, marginBottom: Spacing.xl },
   sectionTitle: { ...Typography.title3, color: Colors.textPrimary, marginBottom: Spacing.md },
-  exRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.sm, borderBottomWidth: 1, borderBottomColor: Colors.divider },
+  exRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider },
   exImage: { width: 60, height: 60, borderRadius: 8, marginRight: Spacing.md, backgroundColor: Colors.primaryLight },
-  exNum: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md },
+  exNum: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md, marginTop: 4 },
   exNumText: { color: Colors.white, fontWeight: '700', fontSize: 16 },
-  exInfo: { flex: 1 },
-  exName: { ...Typography.callout, color: Colors.textPrimary, fontWeight: '600', marginBottom: 2 },
+  exInfo: { flex: 1, paddingTop: 4 },
+  exName: { ...Typography.callout, color: Colors.textPrimary, fontWeight: '600', marginBottom: 4 },
   exDesc: { ...Typography.caption1, color: Colors.textSecondary, lineHeight: 16 },
   startBtn: { flexDirection: 'row', backgroundColor: Colors.primary, marginHorizontal: Spacing.xl, marginTop: Spacing.xl, padding: 16, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   startBtnText: { ...Typography.title3, color: Colors.white, fontWeight: '600' },

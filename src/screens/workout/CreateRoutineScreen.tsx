@@ -12,12 +12,13 @@
 import React, {useState, useCallback} from 'react';
 import {
   View, Text, StyleSheet, Modal, TextInput,
-  TouchableOpacity, FlatList, Alert, ScrollView, Platform, StatusBar,
+  TouchableOpacity, FlatList, Alert, ScrollView, Platform, StatusBar, Image,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {Dumbbell, X, Check} from 'lucide-react-native';
 import {Colors, Typography, Spacing} from '../../theme';
 import {EXERCISES} from '../../models/stores/ExerciseDataStore';
+import {ImageMap} from '../../assets/images/ImageMap';
 import {saveUserRoutine, makeId, UserRoutine, RoutineExercise} from '../../models/stores/UserRoutineStore';
 
 // ── All exercises as an array ─────────────────────────────────────────────
@@ -53,15 +54,26 @@ function ExercisePicker({onPick, onClose}: {onPick: (name: string) => void; onCl
           keyExtractor={item => item.name}
           initialNumToRender={20}
           keyboardShouldPersistTaps="handled"
-          renderItem={({item}) => (
-            <TouchableOpacity style={ep.row} onPress={() => onPick(item.name)}>
-              <View style={ep.rowInfo}>
-                <Text style={ep.rowName}>{item.name}</Text>
-                <Text style={ep.rowMeta}>{item.muscleGroup} · {item.equipment} · {item.level}</Text>
-              </View>
-              <Text style={ep.plus}>+</Text>
-            </TouchableOpacity>
-          )}
+          renderItem={({item}) => {
+            const imgKey = item.image ? item.image.replace(/ /g, '_') : null;
+            const imgSrc = imgKey && ImageMap[imgKey] ? ImageMap[imgKey] : null;
+            return (
+              <TouchableOpacity style={ep.row} onPress={() => onPick(item.name)}>
+                {imgSrc ? (
+                  <Image source={imgSrc} style={ep.thumb} resizeMode="contain" />
+                ) : (
+                  <View style={ep.thumbPlaceholder}>
+                    <Dumbbell color={Colors.primary} size={20} />
+                  </View>
+                )}
+                <View style={ep.rowInfo}>
+                  <Text style={ep.rowName}>{item.name}</Text>
+                  <Text style={ep.rowMeta}>{item.muscleGroup} · {item.equipment} · {item.level}</Text>
+                </View>
+                <Text style={ep.plus}>+</Text>
+              </TouchableOpacity>
+            );
+          }}
         />
       </SafeAreaView>
     </Modal>
@@ -78,8 +90,12 @@ const ep = StyleSheet.create({
   searchWrap: {padding: Spacing.lg, borderBottomWidth: 1, borderBottomColor: Colors.divider},
   input: {backgroundColor: Colors.primaryLight, borderRadius: 12, paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md, ...Typography.body, color: Colors.textPrimary},
-  row: {flexDirection: 'row', alignItems: 'center', padding: Spacing.lg,
-    borderBottomWidth: 1, borderBottomColor: Colors.divider},
+  row: {flexDirection: 'row', alignItems: 'center', paddingVertical: Spacing.md,
+    paddingHorizontal: Spacing.lg, borderBottomWidth: 1, borderBottomColor: Colors.divider},
+  thumb: {width: 52, height: 52, borderRadius: 10, marginRight: Spacing.md,
+    backgroundColor: Colors.primaryLight},
+  thumbPlaceholder: {width: 52, height: 52, borderRadius: 10, marginRight: Spacing.md,
+    backgroundColor: Colors.primaryLight, alignItems: 'center', justifyContent: 'center'},
   rowInfo: {flex: 1},
   rowName: {...Typography.callout, color: Colors.textPrimary, fontWeight: '600'},
   rowMeta: {...Typography.caption1, color: Colors.textTertiary, marginTop: 2, textTransform: 'capitalize'},
