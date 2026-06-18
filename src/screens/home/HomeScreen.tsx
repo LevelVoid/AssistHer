@@ -146,25 +146,76 @@ function CycleHeader({
 // ── Categorized Symptom Logger (mirrors SymptomLoggerViewController) ────────
 
 const SYMPTOM_CATEGORIES = [
-  { name: 'Bleeding', signals: ['Brown', 'Red', 'Light Flow', 'Medium Flow', 'Heavy Flow', 'Super Heavy Flow'] },
-  { name: 'Skin & Hair', signals: ['Acne', 'Hirsutism', 'Darkening', 'Hair Loss', 'Skin Tags'] },
-  { name: 'Pain', signals: ['Cramps', 'Lower Back', 'Tender Breasts', 'Headache', 'Vulvar Pain'] },
-  { name: 'Mood', signals: ['Fatigue', 'Mood Swings', 'Depressed', 'Anxiety'] },
-  { name: 'Digestion', signals: ['Bloating', 'Constipation', 'Diarrhea', 'Gas'] },
-  { name: 'Vaginal Discharge', signals: ['Dry', 'Sticky', 'Creamy', 'Watery', 'Egg White', 'Unusual'] }
+  { title: 'Flow', items: [
+    { name: 'Light', icon: 'LightFlow' },
+    { name: 'Medium', icon: 'MediumFlow' },
+    { name: 'Heavy', icon: 'HeavyFlow' },
+    { name: 'Super Heavy', icon: 'SuperHeavyFlow' }
+  ]},
+  { title: 'Spotting', items: [
+    { name: 'Red', icon: 'RedSpottingIcon' },
+    { name: 'Brown', icon: 'BrownSpottingIcon' }
+  ]},
+  { title: 'Skin and Hair', items: [
+    { name: 'Acne', icon: 'AcneIcon' },
+    { name: 'Hair Loss', icon: 'HairLossIcon' },
+    { name: 'Darkening', icon: 'SkinDarkeningIcon' },
+    { name: 'Hirsutism', icon: 'HirsuitismIcon' },
+    { name: 'Skin Tags', icon: 'SkinTagsIcon' }
+  ]},
+  { title: 'Lifestyle', items: [
+    { name: 'Fatigue', icon: 'FatigueIcon' },
+    { name: 'Mood Swings', icon: 'MoodSwingIcon' },
+    { name: 'Depressed', icon: 'DepressedIcon' },
+    { name: 'Anxiety', icon: 'AnxietyIcon' }
+  ]},
+  { title: 'Pain', items: [
+    { name: 'Cramps', icon: 'AbdominalCrampsIcon' },
+    { name: 'Tender Breasts', icon: 'ChestPainIcon' },
+    { name: 'Lower Back', icon: 'BackPainIcon' },
+    { name: 'Headache', icon: 'HeadacheIcon' },
+    { name: 'Vulvar Pain', icon: 'VulvarPainIcon' }
+  ]},
+  { title: 'Discharge', items: [
+    { name: 'Dry', icon: 'DryIcon' },
+    { name: 'Sticky', icon: 'StickyIcon' },
+    { name: 'Creamy', icon: 'CreamyIcon' },
+    { name: 'Watery', icon: 'WateryIcon' },
+    { name: 'Egg White', icon: 'EggWhiteIcon' },
+    { name: 'Unusual', icon: 'UnusualIcon' }
+  ]},
+  { title: 'Gut Health', items: [
+    { name: 'Bloating', icon: 'BloatingIcon' },
+    { name: 'Constipated', icon: 'ConstipationIcon' },
+    { name: 'Diarrhea', icon: 'DiarrheaIcon' },
+    { name: 'Gas', icon: 'GasIcon' }
+  ]}
 ];
 
-function SymptomLoggerModal({visible, onClose, onLog}: {visible: boolean; onClose: () => void; onLog: (name: string) => void}) {
+function SymptomLoggerModal({visible, onClose, onLog, isPeriod}: {visible: boolean; onClose: () => void; onLog: (name: string) => void; isPeriod: boolean}) {
   const [logged, setLogged] = useState<Set<string>>(new Set());
   
-  const handleToggle = (name: string) => {
+  const handleToggle = (name: string, category: string) => {
     setLogged(prev => {
       const next = new Set(prev);
-      if (next.has(name)) next.delete(name);
-      else { next.add(name); onLog(name); }
+      if (next.has(name)) {
+        next.delete(name);
+      } else {
+        // Mutually exclusive categories
+        if (category === 'Flow' || category === 'Discharge') {
+          const categoryItemNames = SYMPTOM_CATEGORIES.find(c => c.title === category)?.items.map(i => i.name) || [];
+          for (const item of categoryItemNames) {
+            next.delete(item);
+          }
+        }
+        next.add(name);
+        onLog(name);
+      }
       return next;
     });
   };
+
+  const categoriesToShow = SYMPTOM_CATEGORIES.filter(c => c.title !== 'Flow' || isPeriod);
 
   return (
     <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" statusBarTranslucent>
@@ -176,29 +227,26 @@ function SymptomLoggerModal({visible, onClose, onLog}: {visible: boolean; onClos
         </View>
         <ScrollView style={sl.scroll} contentContainerStyle={sl.content}>
           <Text style={sl.subtitle}>How are you feeling today?</Text>
-          {SYMPTOM_CATEGORIES.map(cat => (
-            <View key={cat.name} style={sl.categoryBlock}>
-              <Text style={sl.catTitle}>{cat.name}</Text>
+          {categoriesToShow.map(cat => (
+            <View key={cat.title} style={sl.categoryBlock}>
+              <Text style={sl.catTitle}>{cat.title}</Text>
               <View style={sl.grid}>
-                {cat.signals.map(sName => {
-                  const signal = ALL_SIGNALS.find(s => s.symptomName === sName);
-                  if (!signal) return null;
-                  const isLogged = logged.has(sName);
-                  const imgKey = signal.illustration?.replace(/ /g, '_');
-                  const imgSrc = imgKey && ImageMap[imgKey] ? ImageMap[imgKey] : null;
+                {cat.items.map(item => {
+                  const isLogged = logged.has(item.name);
+                  const imgSrc = ImageMap[item.icon];
                   return (
                     <TouchableOpacity
-                      key={sName}
+                      key={item.name}
                       style={[sl.card, isLogged && sl.cardActive]}
                       activeOpacity={0.8}
-                      onPress={() => handleToggle(sName)}>
+                      onPress={() => handleToggle(item.name, cat.title)}>
                       {imgSrc ? (
                         <Image source={imgSrc} style={sl.img} resizeMode="contain" />
                       ) : (
                         <View style={sl.imgPlaceholder}><Pill color={Colors.textTertiary} size={24} /></View>
                       )}
                       <Text style={[sl.label, isLogged && sl.labelActive]} numberOfLines={1}>
-                        {sName}
+                        {item.name}
                       </Text>
                       {isLogged && (
                         <View style={sl.loggedBadge}>
@@ -227,8 +275,8 @@ const sl = StyleSheet.create({
   subtitle: {...Typography.title2, color: Colors.textPrimary, marginBottom: Spacing.xl},
   categoryBlock: {marginBottom: Spacing.xl},
   catTitle: {...Typography.callout, color: Colors.textPrimary, fontWeight: '700', marginBottom: Spacing.md},
-  grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 12},
-  card: {width: '30%', alignItems: 'center', backgroundColor: Colors.cardBackground, padding: Spacing.sm, borderRadius: 16, borderWidth: 1.5, borderColor: Colors.divider},
+  grid: {flexDirection: 'row', flexWrap: 'wrap', gap: '4%'},
+  card: {width: '22%', alignItems: 'center', backgroundColor: Colors.cardBackground, padding: Spacing.sm, borderRadius: 16, borderWidth: 1.5, borderColor: Colors.divider},
   cardActive: {borderColor: Colors.primary, backgroundColor: `${Colors.primary}12`},
   img: {width: 48, height: 48, marginBottom: 8},
   imgPlaceholder: {width: 48, height: 48, borderRadius: 12, backgroundColor: Colors.divider, alignItems: 'center', justifyContent: 'center', marginBottom: 8},
@@ -550,6 +598,7 @@ export default function HomeScreen() {
         visible={showLoggerModal}
         onClose={() => setShowLoggerModal(false)}
         onLog={handleSymptomLog}
+        isPeriod={phase === 'menstrual'}
       />
 
       {/* Chat FAB — bottom right */}
