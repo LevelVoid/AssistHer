@@ -6,10 +6,10 @@
  */
 
 import React from 'react';
-import {TouchableOpacity, View} from 'react-native';
+import {TouchableOpacity, View, Text, StyleSheet} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
+import {createBottomTabNavigator, type BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {SunDim, Utensils, Dumbbell, CircleUserRound, CalendarDays} from 'lucide-react-native';
 
 import {Colors} from '../theme';
@@ -191,40 +191,103 @@ function WorkoutStackScreen() {
   );
 }
 
+// ── Custom iOS-style Frosted Floating Tab Bar (75% width, centered) ───────
+
+function FloatingGlassTabBar({state, descriptors, navigation}: BottomTabBarProps) {
+  return (
+    <View style={tabStyles.wrapper} pointerEvents="box-none">
+      <View style={tabStyles.pill}>
+        {state.routes.map((route, index) => {
+          const {options} = descriptors[route.key];
+          const label =
+            typeof options.tabBarLabel === 'string'
+              ? options.tabBarLabel
+              : options.title ?? route.name;
+          const isFocused = state.index === index;
+
+          const onPress = () => {
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+            if (!isFocused && !event.defaultPrevented) {
+              navigation.navigate(route.name);
+            }
+          };
+
+          const color = isFocused ? Colors.primary : '#1C1C1E';
+          const icon = options.tabBarIcon
+            ? options.tabBarIcon({focused: isFocused, color, size: 22})
+            : null;
+
+          return (
+            <TouchableOpacity
+              key={route.key}
+              accessibilityRole="button"
+              accessibilityState={isFocused ? {selected: true} : {}}
+              activeOpacity={0.8}
+              onPress={onPress}
+              style={[tabStyles.item, isFocused && tabStyles.itemActive]}>
+              {icon}
+              <Text style={[tabStyles.label, {color}]}>{label}</Text>
+            </TouchableOpacity>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const tabStyles = StyleSheet.create({
+  wrapper: {
+    position: 'absolute',
+    bottom: 18,
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+  },
+  pill: {
+    width: '75%',
+    height: 62,
+    borderRadius: 31,
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 5,
+    backgroundColor: 'rgba(255, 250, 251, 0.84)',
+    borderWidth: 1.2,
+    borderColor: 'rgba(210, 188, 195, 0.85)',
+    shadowColor: '#2B151D',
+    shadowOffset: {width: 0, height: 8},
+    shadowOpacity: 0.16,
+    shadowRadius: 18,
+    elevation: 14,
+  },
+  item: {
+    flex: 1,
+    height: '100%',
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 2,
+  },
+  itemActive: {
+    backgroundColor: 'rgba(232, 220, 224, 0.78)',
+  },
+  label: {
+    fontSize: 11,
+    fontWeight: '600',
+  },
+});
+
 // ── Tab navigator — 3 tabs only ───────────────────────────────────────────
 
 function MainTabs() {
   return (
     <Tab.Navigator
+      tabBar={props => <FloatingGlassTabBar {...props} />}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textPrimary,
-        tabBarStyle: {
-          position: 'absolute',
-          bottom: 16,
-          left: 40,
-          right: 40,
-          height: 62,
-          borderRadius: 31,
-          backgroundColor: 'rgba(255,255,255,0.96)',
-          borderTopWidth: 0,
-          paddingBottom: 6,
-          paddingTop: 6,
-          shadowColor: '#000',
-          shadowOffset: {width: 0, height: 6},
-          shadowOpacity: 0.12,
-          shadowRadius: 16,
-          elevation: 10,
-        },
-        tabBarItemStyle: {
-          borderRadius: 24,
-          marginHorizontal: 4,
-        },
-        tabBarLabelStyle: {
-          fontSize: 11,
-          fontWeight: '600',
-        },
       }}>
       <Tab.Screen
         name="Today"
