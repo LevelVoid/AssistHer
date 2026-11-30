@@ -54,6 +54,33 @@ export async function getSymptomsForContext(
 }
 
 /**
+ * Replace all logged symptoms for a given daily context with the newly saved set.
+ * Used when tapping the Save (✓) button in SymptomLoggerModal.
+ */
+export async function replaceSymptomsForContext(
+  dailyContextId: string,
+  items: {name: string; category: string}[],
+): Promise<void> {
+  const existing = await symptomLogs
+    .query(Q.where('daily_context_id', dailyContextId))
+    .fetch();
+
+  await database.write(async () => {
+    for (const record of existing) {
+      await record.destroyPermanently();
+    }
+    for (const item of items) {
+      await symptomLogs.create(record => {
+        record.dailyContextId = dailyContextId;
+        record.symptomName = item.name;
+        record.symptomCategory = item.category;
+        record.severity = null;
+      });
+    }
+  });
+}
+
+/**
  * Get symptom frequency over the last N days.
  * Replaces SymptomInsightModel.swift's pattern analysis.
  * Returns a map of symptom name → occurrence count.
