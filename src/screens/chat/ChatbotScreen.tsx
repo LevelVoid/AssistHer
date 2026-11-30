@@ -126,6 +126,40 @@ function TypingDots() {
 }
 
 
+// ── Inline Markdown Renderer (**bold**, headings, bullets) ─────────────────
+function FormattedMessageText({
+  text,
+  baseStyle,
+}: {
+  text: string;
+  baseStyle: any;
+}) {
+  // Clean markdown heading markers and normalize bullet lines
+  const normalized = text
+    .replace(/^#{1,4}\s+/gm, '')
+    .replace(/^\*\s+/gm, '• ')
+    .replace(/^-\s+/gm, '• ');
+
+  // Split by **bold** segments
+  const parts = normalized.split(/(\*\*[^*]+\*\*)/g);
+
+  return (
+    <Text style={baseStyle}>
+      {parts.map((part, idx) => {
+        if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+          return (
+            <Text key={idx} style={{fontWeight: '700'}}>
+              {part.slice(2, -2)}
+            </Text>
+          );
+        }
+        // Strip any stray single * italic markers
+        return part.replace(/\*([^*]+)\*/g, '$1');
+      })}
+    </Text>
+  );
+}
+
 // ── Chat Bubble ───────────────────────────────────────────────────────────
 function ChatBubble({message, onLongPress}: {message: Message; onLongPress: () => void}) {
   const isUser = message.sender === 'user';
@@ -144,10 +178,15 @@ function ChatBubble({message, onLongPress}: {message: Message; onLongPress: () =
         {isWaiting ? (
           // Show 3-dot animation inside bubble while waiting for first token
           <TypingDots />
-        ) : (
-          <Text style={[styles.bubbleText, isUser ? styles.bubbleTextUser : styles.bubbleTextAI]}>
+        ) : isUser ? (
+          <Text style={[styles.bubbleText, styles.bubbleTextUser]}>
             {message.text}
           </Text>
+        ) : (
+          <FormattedMessageText
+            text={message.text}
+            baseStyle={[styles.bubbleText, styles.bubbleTextAI]}
+          />
         )}
       </View>
     </Pressable>

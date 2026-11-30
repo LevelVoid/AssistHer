@@ -499,10 +499,10 @@ export default function HomeScreen() {
     }
   }, []);
 
-  const loadGoals = useCallback(async () => {
+  const loadGoals = useCallback(async (forceRefresh = false) => {
     setGoalsLoading(true);
     try {
-      const result = await aiBrain.getDailyGoals();
+      const result = await aiBrain.getDailyGoals(forceRefresh);
       setGoals(result.output.goals);
     } catch (e) {
       console.warn('[HomeScreen] getDailyGoals error:', e);
@@ -514,13 +514,13 @@ export default function HomeScreen() {
 
   useEffect(() => {
     loadData();
-    loadGoals();
+    loadGoals(false);
   }, [loadData, loadGoals]);
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
     await loadData();
-    await loadGoals();
+    await loadGoals(true);
     setRefreshing(false);
   }, [loadData, loadGoals]);
 

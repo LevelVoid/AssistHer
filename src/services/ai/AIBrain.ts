@@ -30,6 +30,33 @@ import {
 import {buildContext} from './SharedContextEngine';
 import {classifyIntent, buildInstantResponse} from './IntentClassifier';
 import {retrieveResearch, formatRAGContext, parseHealthContext} from './PCOSKnowledgeRAG';
+import {appStorage} from '../storage/mmkv';
+
+function getTodayDateKey(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function readDailyCache<T>(prefix: string): T | null {
+  try {
+    const raw = appStorage.getString(`${prefix}_${getTodayDateKey()}`);
+    if (!raw) return null;
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+function writeDailyCache<T>(prefix: string, value: T): void {
+  try {
+    appStorage.set(`${prefix}_${getTodayDateKey()}`, JSON.stringify(value));
+  } catch {
+    // Non-fatal cache write failure
+  }
+}
 
 export type {
   FoodCard,
@@ -190,9 +217,16 @@ User: ${text}`;
     };
   }
 
-  // ── Sleep Insight (Hybrid Text) ───────────────────────────────────────────
+  // ── Sleep Insight (Hybrid Text, cached per day) ───────────────────────────
 
-  async getSleepInsight(sleepSummary: string): Promise<{insight: string; source: InferenceSource}> {
+  async getSleepInsight(
+    sleepSummary: string,
+    forceRefresh = false,
+  ): Promise<{insight: string; source: InferenceSource}> {
+    if (!forceRefresh) {
+      const cached = readDailyCache<{insight: string; source: InferenceSource}>('ai_cache_sleep');
+      if (cached?.insight) return cached;
+    }
     const context = await buildContext();
     const userPrompt = `[HEALTH CONTEXT]\n${context}\n\n[SLEEP DATA]\n${sleepSummary}`;
     const result = await this.hybridEngine.generateText(SLEEP_INSIGHT_PROMPT, userPrompt, {
@@ -201,7 +235,9 @@ User: ${text}`;
       maxOutputTokens: 1024,
     });
     this._lastInferenceSource = result.inferenceSource;
-    return {insight: result.text.trim(), source: result.inferenceSource};
+    const payload = {insight: result.text.trim(), source: result.inferenceSource};
+    if (payload.insight) writeDailyCache('ai_cache_sleep', payload);
+    return payload;
   }
 
   // ── Describe Food (Hybrid JSON) ───────────────────────────────────────────
@@ -252,17 +288,39 @@ User: ${text}`;
     return this.sendChatMessage(text, context, onToken);
   }
 
-  async getMealRecommendations(): Promise<{
+  async getMealRecommendations(forceRefresh = false): Promise<{
     output: MealRecommendationOutput;
     source: InferenceSource;
   }> {
+    if (!forceRefresh) {
+      const cached = readDailyCache<{output: MealRecommendationOutput; source: InferenceSource}>(
+        'ai_cache_meals',
+      );
+      if (cached?.output?.foods?.length) return cached;
+    }
     const context = await buildContext();
-    return this.generateMealRecommendations(context);
+    const result = await this.generateMealRecommendations(context);
+    if (result.output.foods.length > 0) {
+      writeDailyCache('ai_cache_meals', result);
+    }
+    return result;
   }
 
-  async getDailyGoals(): Promise<{output: DailyGoalsOutput; source: InferenceSource}> {
+  async getDailyGoals(
+    forceRefresh = false,
+  ): Promise<{output: DailyGoalsOutput; source: InferenceSource}> {
+    if (!forceRefresh) {
+      const cached = readDailyCache<{output: DailyGoalsOutput; source: InferenceSource}>(
+        'ai_cache_daily_goals',
+      );
+      if (cached?.output?.goals?.length) return cached;
+    }
     const context = await buildContext();
-    return this.generateDailyGoals(context);
+    const result = await this.generateDailyGoals(context);
+    if (result.output.goals.length > 0) {
+      writeDailyCache('ai_cache_daily_goals', result);
+    }
+    return result;
   }
 
   resetChat(): void {

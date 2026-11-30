@@ -274,13 +274,13 @@ export default function DietScreen() {
     return todayMeals.length;
   }, []);
 
-  const loadSuggestions = useCallback(async (mealCount: number, loggedNames: string[] = []) => {
-    // Only re-fetch when meal count actually changes
-    if (mealCount === lastMealCount.current) return;
+  const loadSuggestions = useCallback(async (mealCount: number, loggedNames: string[] = [], forceRefresh = false) => {
+    // Only re-fetch when meal count actually changes or user explicitly pulls to refresh
+    if (!forceRefresh && mealCount === lastMealCount.current) return;
     lastMealCount.current = mealCount;
     setMealLoading(true);
     try {
-      const result = await aiBrain.getMealRecommendations();
+      const result = await aiBrain.getMealRecommendations(forceRefresh);
       // Filter out foods already logged today (case-insensitive match)
       const filtered = {
         ...result.output,
@@ -312,7 +312,7 @@ export default function DietScreen() {
     const count = await loadData();
     lastMealCount.current = -1; // force suggestion refresh on pull-to-refresh
     const fresh = await getTodayFoodLogs().catch(() => []);
-    await loadSuggestions(count, fresh.map((m: any) => m.name));
+    await loadSuggestions(count, fresh.map((m: any) => m.name), true);
     setRefreshing(false);
   }, [loadData, loadSuggestions]);
 
