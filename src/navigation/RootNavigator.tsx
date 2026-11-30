@@ -26,6 +26,8 @@ import FullCalendarScreen from '../screens/home/FullCalendarScreen';
 import SleepLoggerScreen from '../screens/home/SleepLoggerScreen';
 import SleepReportScreen from '../screens/home/SleepReportScreen';
 import DescribeFoodScreen from '../screens/diet/DescribeFoodScreen';
+import DietCalendarScreen from '../screens/diet/DietCalendarScreen';
+import NutritionChartScreen from '../screens/diet/NutritionChartScreen';
 
 // ── Type definitions ──────────────────────────────────────────────────────
 export type RootStackParamList = {
@@ -142,12 +144,40 @@ function DietStackScreen() {
       <DietStackNav.Screen
         name="DietMain"
         component={DietScreen}
-        options={{headerTitle: 'Diet'}}
+        options={({navigation}) => ({
+          headerTitle: 'Diet',
+          headerRight: () => (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('DietCalendar')}
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: Colors.white,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 4,
+                elevation: 2,
+              }}>
+              <CalendarDays size={20} color={Colors.textPrimary} />
+            </TouchableOpacity>
+          ),
+        })}
       />
       <DietStackNav.Screen
         name="DescribeFood"
         component={DescribeFoodScreen}
         options={{headerTitle: 'Describe Meal'}}
+      />
+      <DietStackNav.Screen
+        name="DietCalendar"
+        component={DietCalendarScreen}
+        options={{headerTitle: 'Diet Log'}}
+      />
+      <DietStackNav.Screen
+        name="NutritionChart"
+        component={NutritionChartScreen}
+        options={{headerTitle: 'Nutrition Trends'}}
       />
     </DietStackNav.Navigator>
   );

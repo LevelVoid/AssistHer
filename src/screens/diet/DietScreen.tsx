@@ -371,13 +371,17 @@ export default function DietScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}>
 
-        {/* Section 0: Macro ring */}
-        <MacroRing
-          calories={Math.round(totals.calories)} goalCalories={goals.calories}
-          protein={Math.round(totals.protein)}   goalProtein={goals.protein}
-          carbs={Math.round(totals.carbs)}        goalCarbs={goals.carbs}
-          fats={Math.round(totals.fats)}          goalFats={goals.fats}
-        />
+        {/* Section 0: Macro ring (tap → NutritionChart matching iOS) */}
+        <TouchableOpacity
+          activeOpacity={0.9}
+          onPress={() => navigation.navigate('NutritionChart')}>
+          <MacroRing
+            calories={Math.round(totals.calories)} goalCalories={goals.calories}
+            protein={Math.round(totals.protein)}   goalProtein={goals.protein}
+            carbs={Math.round(totals.carbs)}        goalCarbs={goals.carbs}
+            fats={Math.round(totals.fats)}          goalFats={goals.fats}
+          />
+        </TouchableOpacity>
 
         {/* Quick AI Describe Meal CTA */}
         <TouchableOpacity
