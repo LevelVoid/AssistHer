@@ -94,6 +94,12 @@ interface NativeFirebaseAIHybrid {
     userPrompt: string,
     imageBase64: string,
   ): Promise<{text: string; inferenceSource: string; cloudModel: string}>;
+
+  getRemoteAIConfig(): Promise<{
+    cloudModel: string;
+    inferenceMode: string;
+    chatTemperature: number;
+  }>;
 }
 
 const NativeModule: NativeFirebaseAIHybrid | undefined =
@@ -229,6 +235,21 @@ export class FirebaseAIHybridEngine {
       inferenceSource: normalizeSource(res.inferenceSource),
       cloudModel: res.cloudModel,
     };
+  }
+
+  async getRemoteAIConfig(): Promise<{
+    cloudModel: string;
+    inferenceMode: string;
+    chatTemperature: number;
+  }> {
+    if (!NativeModule) {
+      return {
+        cloudModel: 'gemini-3.5-flash',
+        inferenceMode: 'prefer_on_device',
+        chatTemperature: 0.7,
+      };
+    }
+    return NativeModule.getRemoteAIConfig();
   }
 }
 

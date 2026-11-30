@@ -9,6 +9,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.modules.core.DeviceEventManagerModule
+import com.assisther.pcosapp.BuildConfig
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.InferenceMode
@@ -19,11 +20,14 @@ import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.remoteconfig.remoteConfig
+import com.google.firebase.remoteconfig.remoteConfigSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 @OptIn(PublicPreviewAPI::class)
 class FirebaseAIHybridModule(
@@ -34,11 +38,69 @@ class FirebaseAIHybridModule(
     private const val TAG = "FirebaseAIHybrid"
     private const val MODULE_NAME = "FirebaseAIHybrid"
     private const val EVENT_TOKEN = "FirebaseAIHybridToken"
-    // Current Gemini 3+ cloud fallback model (used when on-device Gemini Nano is unavailable)
+    // Default cloud fallback model (dynamically overridable via Firebase Remote Config)
     private const val DEFAULT_CLOUD_MODEL = "gemini-3.5-flash"
+    private const val KEY_CLOUD_MODEL = "ai_cloud_model"
+    private const val KEY_INFERENCE_MODE = "ai_inference_mode"
+    private const val KEY_CHAT_TEMP = "ai_chat_temperature"
   }
 
   private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+  private val remoteConfig by lazy {
+    Firebase.remoteConfig.apply {
+      setConfigSettingsAsync(
+        remoteConfigSettings {
+          minimumFetchIntervalInSeconds = if (BuildConfig.DEBUG) 60L else 3600L
+        }
+      )
+      setDefaultsAsync(
+        mapOf(
+          KEY_CLOUD_MODEL to DEFAULT_CLOUD_MODEL,
+          KEY_INFERENCE_MODE to "prefer_on_device",
+          KEY_CHAT_TEMP to 0.7
+        )
+      )
+    }
+  }
+
+  init {
+    scope.launch {
+      try {
+        remoteConfig.fetchAndActivate().await()
+        Log.d(TAG, "Remote Config activated: model=${activeCloudModel()}, mode=${activeInferenceModeString()}")
+      } catch (e: Exception) {
+        Log.w(TAG, "Remote Config fetch skipped/failed, using defaults: ${e.localizedMessage}")
+      }
+    }
+  }
+
+  private fun activeCloudModel(): String {
+    val configured = remoteConfig.getString(KEY_CLOUD_MODEL).trim()
+    return if (configured.isNotEmpty()) configured else DEFAULT_CLOUD_MODEL
+  }
+
+  private fun activeInferenceModeString(): String {
+    val configured = remoteConfig.getString(KEY_INFERENCE_MODE).trim()
+    return if (configured.isNotEmpty()) configured else "prefer_on_device"
+  }
+
+  @ReactMethod
+  fun getRemoteAIConfig(promise: Promise) {
+    scope.launch {
+      try {
+        remoteConfig.fetchAndActivate().await()
+      } catch (_: Exception) {
+        // Return cached/default values if offline
+      }
+      val map = Arguments.createMap().apply {
+        putString("cloudModel", activeCloudModel())
+        putString("inferenceMode", activeInferenceModeString())
+        putDouble("chatTemperature", remoteConfig.getDouble(KEY_CHAT_TEMP))
+      }
+      promise.resolve(map)
+    }
+  }
 
   override fun getName(): String = MODULE_NAME
 
@@ -84,8 +146,9 @@ class FirebaseAIHybridModule(
       null
     }
 
+    val modelName = activeCloudModel()
     return ai.generativeModel(
-      modelName = DEFAULT_CLOUD_MODEL,
+      modelName = modelName,
       generationConfig = config,
       systemInstruction = sysInstruction,
       onDeviceConfig = onDeviceConfig
@@ -107,7 +170,7 @@ class FirebaseAIHybridModule(
     return Arguments.createMap().apply {
       putString("text", text)
       putString("inferenceSource", inferenceSource)
-      putString("cloudModel", DEFAULT_CLOUD_MODEL)
+      putString("cloudModel", activeCloudModel())
     }
   }
 
