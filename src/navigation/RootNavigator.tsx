@@ -30,6 +30,7 @@ import DietCalendarScreen from '../screens/diet/DietCalendarScreen';
 import NutritionChartScreen from '../screens/diet/NutritionChartScreen';
 import FoodScannerScreen from '../screens/diet/FoodScannerScreen';
 import BarcodeScannerScreen from '../screens/diet/BarcodeScannerScreen';
+import WorkoutCalendarScreen from '../screens/workout/WorkoutCalendarScreen';
 
 // ── Type definitions ──────────────────────────────────────────────────────
 export type RootStackParamList = {
@@ -206,7 +207,30 @@ function WorkoutStackScreen() {
       <WorkoutStackNav.Screen
         name="WorkoutMain"
         component={WorkoutScreen}
-        options={{headerTitle: 'Workout'}}
+        options={({navigation}) => ({
+          headerTitle: 'Workout',
+          headerRight: () => (
+            <TouchableOpacity
+              onPress={() => navigation.navigate('WorkoutCalendar')}
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 19,
+                backgroundColor: Colors.white,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 4,
+                elevation: 2,
+              }}>
+              <CalendarDays size={20} color={Colors.textPrimary} />
+            </TouchableOpacity>
+          ),
+        })}
+      />
+      <WorkoutStackNav.Screen
+        name="WorkoutCalendar"
+        component={WorkoutCalendarScreen}
+        options={{headerTitle: 'Workout History'}}
       />
     </WorkoutStackNav.Navigator>
   );
