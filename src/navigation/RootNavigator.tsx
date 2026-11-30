@@ -5,8 +5,8 @@
  * Profile is a header icon on the Today screen → navigates to Profile in HomeStack.
  */
 
-import React from 'react';
-import {TouchableOpacity, View, Text, StyleSheet} from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {TouchableOpacity, View, Text, StyleSheet, ActivityIndicator} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createBottomTabNavigator, type BottomTabBarProps} from '@react-navigation/bottom-tabs';
@@ -20,6 +20,8 @@ import HomeScreen from '../screens/home/HomeScreen';
 import DietScreen from '../screens/diet/DietScreen';
 import WorkoutScreen from '../screens/workout/WorkoutScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
+import AuthWelcomeScreen from '../screens/onboarding/AuthWelcomeScreen';
+import {firebasePlatform} from '../services/firebase/FirebasePlatformService';
 import ChatbotScreen from '../screens/chat/ChatbotScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import RemindersScreen from '../screens/profile/RemindersScreen';
@@ -35,6 +37,7 @@ import WorkoutCalendarScreen from '../screens/workout/WorkoutCalendarScreen';
 
 // ── Type definitions ──────────────────────────────────────────────────────
 export type RootStackParamList = {
+  AuthWelcome: undefined;
   Onboarding: undefined;
   MainTabs: undefined;
 };
@@ -324,11 +327,36 @@ function MainTabs() {
 
 export default function RootNavigator() {
   const hasCompletedOnboarding = useAppStore(s => s.hasCompletedOnboarding);
+  const firebaseUser = useAppStore(s => s.firebaseUser);
+  const setFirebaseUser = useAppStore(s => s.setFirebaseUser);
+  const [authChecked, setAuthChecked] = useState(false);
+
+  useEffect(() => {
+    firebasePlatform
+      .getCurrentUser()
+      .then(u => {
+        setFirebaseUser(u);
+      })
+      .catch(() => {})
+      .finally(() => setAuthChecked(true));
+  }, [setFirebaseUser]);
+
+  if (!authChecked) {
+    return (
+      <View style={{flex: 1, backgroundColor: Colors.white, alignItems: 'center', justifyContent: 'center'}}>
+        <ActivityIndicator color={Colors.primary} size="large" />
+      </View>
+    );
+  }
 
   return (
     <NavigationContainer>
       <RootStack.Navigator screenOptions={{headerShown: false}}>
-        {!hasCompletedOnboarding ? (
+        {!firebaseUser ? (
+          <RootStack.Screen name="AuthWelcome">
+            {() => <AuthWelcomeScreen onAuthenticated={user => setFirebaseUser(user)} />}
+          </RootStack.Screen>
+        ) : !hasCompletedOnboarding ? (
           <RootStack.Screen name="Onboarding" component={OnboardingScreen} />
         ) : (
           <RootStack.Screen name="MainTabs" component={MainTabs} />

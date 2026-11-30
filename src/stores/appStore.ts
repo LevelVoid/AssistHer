@@ -12,9 +12,14 @@
 
 import {create} from 'zustand';
 import {appStorage as storage} from '../services/storage/mmkv';
+import type {FirebaseAuthUser} from '../services/firebase/FirebasePlatformService';
 
 
 interface AppState {
+  // ── Firebase Auth ────────────────────────────────────────────────────
+  firebaseUser: FirebaseAuthUser | null;
+  setFirebaseUser: (user: FirebaseAuthUser | null) => void;
+
   // ── Onboarding ───────────────────────────────────────────────────────
   hasCompletedOnboarding: boolean;
   setOnboardingComplete: () => void;
@@ -33,6 +38,9 @@ interface AppState {
 }
 
 export const useAppStore = create<AppState>((set) => ({
+  firebaseUser: null,
+  setFirebaseUser: (user) => set({firebaseUser: user}),
+
   // Hydrate from MMKV on creation (like reading UserDefaults at launch)
   hasCompletedOnboarding: storage.getBoolean('onboarding_complete') ?? false,
   setOnboardingComplete: () => {
