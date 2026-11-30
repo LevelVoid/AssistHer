@@ -1,97 +1,76 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# AssistHer — Privacy-First Hybrid AI PCOS Health Companion (Android)
 
-# Getting Started
+**AssistHer** is an Android PCOS health companion built with React Native + Kotlin and powered by **Firebase AI Logic Hybrid Inference (Gemini Nano 4 on-device + Gemini 3.5 Flash cloud fallback)**, **Firebase App Check**, **Firebase Remote Config**, **Firebase Authentication**, and **Cloud Firestore**.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+Designed specifically for women managing PCOS (Phenotypes A–D) with Indian dietary context, AssistHer keeps sensitive menstrual, hormonal, and symptom data private on-device whenever Gemini Nano 4 is available via Android AICore, and seamlessly falls back to cloud Gemini models on devices without AICore or for multimodal food photo analysis.
 
-## Step 1: Start Metro
+---
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Firebase Architecture (#BuildHybridAI 2026)
 
-To start the Metro dev server, run the following command from the root of your React Native project:
-
-```sh
-# Using npm
-npm start
-
-# OR using Yarn
-yarn start
+```
+React Native UI (Today / Diet / Workout / Chat / Profile)
+  ├─► AIBrain.ts (0ms Intent Fast-Path + Local PCOS Research RAG + MMKV Daily Cache)
+  │     └─► FirebaseAIHybridEngine.ts
+  │           └─► FirebaseAIHybridModule.kt (Firebase BoM 35.2.0 / Kotlin 2.4.0)
+  │                 ├─► Firebase AI Logic (`PREFER_ON_DEVICE`: Gemini Nano 4 via AICore)
+  │                 ├─► Cloud Fallback (`gemini-3.5-flash` via Gemini Developer API)
+  │                 ├─► Firebase App Check (`useLimitedUseAppCheckTokens = true`)
+  │                 └─► Firebase Remote Config (`ai_cloud_model`, `ai_inference_mode`, `ai_chat_temperature`)
+  └─► FirebasePlatformService.ts
+        └─► FirebasePlatformModule.kt
+              ├─► Firebase Authentication (Native Google Sign-In via Credential Manager + Guest)
+              └─► Cloud Firestore (`users/{uid}/backups/latest` with hardened `firestore.rules`)
 ```
 
-## Step 2: Build and run your app
+### Firebase Products Used
+| Product | Role in AssistHer |
+|---|---|
+| **Firebase AI Logic (Hybrid Inference)** | `firebase-ai:18.2.0` + `firebase-ai-ondevice:16.0.0-beta08` (`OnDeviceConfig(InferenceMode.PREFER_ON_DEVICE)`) powering streaming PCOS chat, structured JSON daily focus goals, Indian meal recommendations, sleep insights, natural-language meal estimation, and multimodal food photo scanning. |
+| **Firebase App Check** | Play Integrity for release builds and Debug provider for development, with limited-use replay-protected tokens (`useLimitedUseAppCheckTokens = true`). |
+| **Firebase Remote Config** | Dynamically controls `ai_cloud_model`, `ai_inference_mode`, and `ai_chat_temperature` without app redeployment (`remoteconfig.template.json`). |
+| **Firebase Authentication** | Native Android **Continue with Google** (Android Credential Manager + Google ID) and **Continue as Guest** (Anonymous Auth). |
+| **Cloud Firestore** | Encrypted-in-transit one-tap cloud backup & restore under `/users/{uid}/backups/latest`, locked down with strict owner-only schema-validated `firestore.rules`. |
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+---
 
-### Android
+## Core Features
 
-```sh
-# Using npm
-npm run android
+* **Today (Home)**: Cycle phase & period prediction hero card, visual Log Period calendar, 13-month Full Calendar, **Today's PCOS Signals** (logged symptoms + 3-page scientific Signal Story modal + 7-category Symptom Logger), 2-column live **Quick Actions** (Diet macros + Workout goals), daily-cached AI **Today's Focus**, **Sleep Card / Logger / Report** (Week/Month/Year charts + AI observation), **Cycle Patterns**, and **Symptom Patterns**.
+* **Diet**: iOS-matched **MacroRing** card (Calories + completion ring + Protein/Carbs/Fats tray), daily-cached AI Indian meal suggestions, Today's Meals cards, **Diet Calendar & Nutrition Trends Chart**, plus a `+` action sheet for **Search Food Catalog**, **Describe Meal (AI)**, **Scan Food Photo (Gemini Vision)**, and **Scan Barcode (OpenFoodFacts)**.
+* **Workout**: Daily Duration / Calories / Steps goal cards (synced with Android Health Connect), custom routine builder (CRUD), 35 cycle-phase-filtered routines, animated GIF Workout Player with rest timer, and **Workout History Calendar**.
+* **AssistHer AI Coach (Chat)**: Streaming hybrid AI responses grounded in a local PCOS clinical research corpus (`PCOSKnowledgeRAG.ts`) and live WatermelonDB health context (`SharedContextEngine.ts`), with live `On-device` / `Cloud fallback` status indicator.
+* **Profile & Reminders**: Editable Health Details (with `cm/in` and `kg/lbs` toggles), Meal/Workout/Sleep Reminders, Cloud Firestore Backup & Restore, and live Remote Config model status.
 
-# OR using Yarn
-yarn android
-```
+---
 
-### iOS
+## Getting Started
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+### Prerequisites
+* Node.js `>= 22.11.0`, JDK 17+, Android SDK (`compileSdk 36`, `minSdk 26`)
+* A Firebase project with **Firebase AI Logic (Gemini Developer API)**, **App Check**, **Authentication (Google & Anonymous)**, **Remote Config**, and **Cloud Firestore** enabled.
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+### Setup & Run
+1. **Install JS dependencies**:
+   ```bash
+   npm install
+   ```
+2. **Add Firebase config**:
+   Place your `google-services.json` at `android/app/google-services.json` (for package `com.assisther.pcosapp`).
+3. **Provision Firebase AI Logic & deploy configs**:
+   ```bash
+   npx -y firebase-tools@latest init ailogic
+   npx -y firebase-tools@latest deploy --only remoteconfig,firestore:rules
+   ```
+4. **Register App Check debug token** (for debug builds/emulators):
+   Run the app, read the UUID from `adb logcat -d | grep -i "debug secret"`, and register it in **Firebase Console → App Check → Apps → Manage debug tokens**.
+5. **Build and launch on Android**:
+   ```bash
+   npx react-native run-android
+   ```
 
-```sh
-bundle install
-```
+---
 
-Then, and every time you update your native dependencies, run:
+## License
 
-```sh
-bundle exec pod install
-```
-
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
-
-```sh
-# Using npm
-npm run ios
-
-# OR using Yarn
-yarn ios
-```
-
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
-
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
-
-## Step 3: Modify your app
-
-Now that you have successfully run the app, let's make changes!
-
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
-
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+Licensed under the **Apache License, Version 2.0**. See [LICENSE](./LICENSE) for the full text.
