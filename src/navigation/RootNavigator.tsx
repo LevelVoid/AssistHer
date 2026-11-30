@@ -7,7 +7,7 @@
 
 import React, {useEffect, useState} from 'react';
 import {TouchableOpacity, View, Text, StyleSheet, ActivityIndicator} from 'react-native';
-import {NavigationContainer} from '@react-navigation/native';
+import {NavigationContainer, getFocusedRouteNameFromRoute} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createBottomTabNavigator, type BottomTabBarProps} from '@react-navigation/bottom-tabs';
 import {SunDim, Utensils, Dumbbell, CircleUserRound, CalendarDays} from 'lucide-react-native';
@@ -196,7 +196,16 @@ function WorkoutStackScreen() {
 
 // ── Custom iOS-style Frosted Floating Tab Bar (75% width, centered) ───────
 
+const ROOT_TAB_SCREENS = new Set(['HomeMain', 'DietMain', 'WorkoutMain']);
+
 function FloatingGlassTabBar({state, descriptors, navigation}: BottomTabBarProps) {
+  const activeTabRoute = state.routes[state.index];
+  const focusedChild = getFocusedRouteNameFromRoute(activeTabRoute);
+  // Hide floating tab bar on pushed screens (Chatbot, SleepLogger, Scanners, Profile, etc.)
+  if (focusedChild && !ROOT_TAB_SCREENS.has(focusedChild)) {
+    return null;
+  }
+
   return (
     <View style={tabStyles.wrapper} pointerEvents="box-none">
       <View style={tabStyles.pill}>
