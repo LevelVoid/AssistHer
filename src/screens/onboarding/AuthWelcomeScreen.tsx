@@ -90,7 +90,7 @@ export default function AuthWelcomeScreen({onAuthenticated}: Props) {
     }
   };
 
-  const heroImg = ImageMap.home_img_sharp || ImageMap.home_img;
+  const heroImg = ImageMap.routine_91;
 
   return (
     <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
