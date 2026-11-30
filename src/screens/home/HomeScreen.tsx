@@ -341,7 +341,7 @@ const sy = StyleSheet.create({
     elevation: 2,
   },
   addTitle: {
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '500',
     color: Colors.textPrimary,
     textAlign: 'center',
@@ -371,8 +371,8 @@ const sy = StyleSheet.create({
     paddingHorizontal: 10,
     justifyContent: 'center',
   },
-  name: {fontSize: 13, fontWeight: '600', color: Colors.textPrimary},
-  cat: {fontSize: 11, color: Colors.textSecondary, marginTop: 2},
+  name: {fontSize: 15, fontWeight: '600', color: Colors.textPrimary},
+  cat: {fontSize: 13, color: Colors.textSecondary, marginTop: 2},
 });
 
 // ── 3. Quick Actions (2-column live Diet & Workout cards matching home.png) ─
@@ -476,7 +476,7 @@ const qa = StyleSheet.create({
     elevation: 2,
   },
   cardTitle: {
-    fontSize: 17,
+    fontSize: 19,
     fontWeight: '700',
     color: Colors.textPrimary,
     marginBottom: 14,
@@ -494,9 +494,9 @@ const qa = StyleSheet.create({
     justifyContent: 'center',
     marginRight: 10,
   },
-  badgeLetter: {color: Colors.white, fontSize: 12, fontWeight: '800'},
-  metricNum: {fontSize: 16, fontWeight: '700', color: Colors.textPrimary},
-  metricGoal: {fontSize: 12, color: Colors.textSecondary},
+  badgeLetter: {color: Colors.white, fontSize: 14, fontWeight: '800'},
+  metricNum: {fontSize: 18, fontWeight: '700', color: Colors.textPrimary},
+  metricGoal: {fontSize: 14, color: Colors.textSecondary},
   ctaBtn: {
     marginTop: 6,
     backgroundColor: '#FCEEED',
@@ -504,7 +504,7 @@ const qa = StyleSheet.create({
     paddingVertical: 10,
     alignItems: 'center',
   },
-  ctaText: {color: '#FE7A96', fontSize: 14, fontWeight: '700'},
+  ctaText: {color: '#FE7A96', fontSize: 16, fontWeight: '700'},
 });
 
 // ── 4. Today's Focus (AI Daily Goals, heading outside card) ────────────────
@@ -694,9 +694,9 @@ const sl = StyleSheet.create({
   title: {...Typography.title3, color: Colors.textPrimary, fontWeight: '700'},
   scroll: {flex: 1},
   content: {paddingHorizontal: Spacing.lg, paddingBottom: 50},
-  subtitle: {fontSize: 16, color: Colors.textSecondary, marginBottom: Spacing.lg},
+  subtitle: {fontSize: 18, color: Colors.textSecondary, marginBottom: Spacing.lg},
   categoryBlock: {marginBottom: Spacing.xl},
-  catTitle: {fontSize: 16, color: Colors.textPrimary, fontWeight: '700', marginBottom: Spacing.md},
+  catTitle: {fontSize: 18, color: Colors.textPrimary, fontWeight: '700', marginBottom: Spacing.md},
   grid: {flexDirection: 'row', flexWrap: 'wrap', gap: 10},
   card: {
     width: '22.5%',
@@ -724,7 +724,7 @@ const sl = StyleSheet.create({
     justifyContent: 'center',
     marginBottom: 6,
   },
-  label: {fontSize: 11, color: Colors.textSecondary, fontWeight: '600', textAlign: 'center'},
+  label: {fontSize: 13, color: Colors.textSecondary, fontWeight: '600', textAlign: 'center'},
   labelActive: {color: '#FE7A96'},
   loggedBadge: {
     position: 'absolute',
@@ -875,7 +875,7 @@ const calSt = StyleSheet.create({
     paddingVertical: Spacing.md,
   },
   body: {paddingHorizontal: Spacing.lg},
-  subtitle: {fontSize: 15, color: Colors.textSecondary, marginBottom: Spacing.md},
+  subtitle: {fontSize: 17, color: Colors.textSecondary, marginBottom: Spacing.md},
   card: {backgroundColor: Colors.white, borderRadius: 22, padding: Spacing.lg},
   navRow: {
     flexDirection: 'row',
@@ -891,7 +891,7 @@ const calSt = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  arrowText: {fontSize: 22, color: '#FE7A96', fontWeight: '700'},
+  arrowText: {fontSize: 24, color: '#FE7A96', fontWeight: '700'},
   monthLabel: {...Typography.title3, color: Colors.textPrimary},
   weekRow: {flexDirection: 'row', marginBottom: 8},
   weekLabel: {
@@ -912,7 +912,7 @@ const calSt = StyleSheet.create({
   },
   daySelected: {backgroundColor: '#FE7A96'},
   dayToday: {borderWidth: 2, borderColor: '#FE7A96'},
-  dayText: {fontSize: 15, color: Colors.textPrimary, fontWeight: '500'},
+  dayText: {fontSize: 17, color: Colors.textPrimary, fontWeight: '500'},
   dayTextSelected: {color: Colors.white, fontWeight: '700'},
   dayTextToday: {color: '#FE7A96', fontWeight: '700'},
 });
@@ -1287,19 +1287,19 @@ const styles = StyleSheet.create({
     elevation: 5,
   },
   heroTitle: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '800',
     color: Colors.white,
     letterSpacing: -0.4,
   },
   heroPhase: {
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '600',
     color: 'rgba(255,255,255,0.92)',
     marginTop: 2,
   },
   heroQuote: {
-    fontSize: 13,
+    fontSize: 15,
     fontStyle: 'italic',
     color: 'rgba(255,255,255,0.88)',
     marginTop: 8,
@@ -1322,12 +1322,12 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   heroPredLabel: {
-    fontSize: 12,
+    fontSize: 14,
     color: 'rgba(255,255,255,0.85)',
     fontWeight: '500',
   },
   heroPredValue: {
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     color: Colors.white,
   },
@@ -1339,14 +1339,14 @@ const styles = StyleSheet.create({
   },
   logPeriodPillText: {
     color: Colors.white,
-    fontSize: 14,
+    fontSize: 16,
     fontWeight: '700',
   },
 
   // Sections
   sectionBlock: {marginBottom: 22},
   sectionHeading: {
-    fontSize: 20,
+    fontSize: 22,
     fontWeight: '700',
     color: Colors.textPrimary,
     marginBottom: 12,
@@ -1375,9 +1375,9 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.divider,
   },
   goalDot: {width: 10, height: 10, borderRadius: 5, marginTop: 6},
-  goalCategory: {fontSize: 11, fontWeight: '800', letterSpacing: 0.5, marginBottom: 2},
-  goalTitle: {fontSize: 15, fontWeight: '700', color: Colors.textPrimary, marginBottom: 2},
-  goalSentence: {fontSize: 13, color: Colors.textSecondary, lineHeight: 18},
+  goalCategory: {fontSize: 13, fontWeight: '800', letterSpacing: 0.5, marginBottom: 2},
+  goalTitle: {fontSize: 17, fontWeight: '700', color: Colors.textPrimary, marginBottom: 2},
+  goalSentence: {fontSize: 15, color: Colors.textSecondary, lineHeight: 18},
 
   // Chat FAB
   fab: {

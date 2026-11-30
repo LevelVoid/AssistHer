@@ -544,7 +544,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   largeTitle: {
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: '800',
     color: Colors.textPrimary,
     marginBottom: Spacing.md,

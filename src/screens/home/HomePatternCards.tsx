@@ -364,7 +364,7 @@ const st = StyleSheet.create({
     borderRadius: 12,
   },
   logPillSmallText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '700',
     color: '#5A4DD9',
   },
@@ -377,7 +377,7 @@ const st = StyleSheet.create({
     gap: 10,
   },
   sleepDuration: {
-    fontSize: 28,
+    fontSize: 30,
     fontWeight: '700',
     color: Colors.textPrimary,
   },
@@ -388,7 +388,7 @@ const st = StyleSheet.create({
     borderRadius: 10,
   },
   qualityText: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '600',
     color: '#5A4DD9',
   },
@@ -421,7 +421,7 @@ const st = StyleSheet.create({
   },
   logSleepBtnText: {
     color: Colors.white,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
   },
   chartWrap: {
@@ -475,12 +475,12 @@ const st = StyleSheet.create({
     height: 26,
   },
   patternName: {
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '700',
     color: Colors.textPrimary,
   },
   patternCount: {
-    fontSize: 11,
+    fontSize: 13,
     color: Colors.textSecondary,
     marginTop: 1,
   },

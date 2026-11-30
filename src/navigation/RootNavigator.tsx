@@ -275,7 +275,7 @@ const tabStyles = StyleSheet.create({
     backgroundColor: 'rgba(232, 220, 224, 0.78)',
   },
   label: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '600',
   },
 });

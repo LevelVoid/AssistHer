@@ -160,7 +160,7 @@ const styles = StyleSheet.create({
     paddingRight: 12,
   },
   calHeading: {
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '500',
     color: Colors.textPrimary,
     marginBottom: 4,
@@ -171,13 +171,13 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
   },
   calValue: {
-    fontSize: 34,
+    fontSize: 36,
     fontWeight: '800',
     color: Colors.textPrimary,
     letterSpacing: -0.6,
   },
   calGoal: {
-    fontSize: 18,
+    fontSize: 20,
     fontWeight: '400',
     color: '#6E6E73',
   },
@@ -203,17 +203,17 @@ const styles = StyleSheet.create({
     marginBottom: 3,
   },
   macroVal: {
-    fontSize: 15,
+    fontSize: 17,
     fontWeight: '700',
     color: Colors.textPrimary,
   },
   macroGoal: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '400',
     color: '#6E6E73',
   },
   macroLabel: {
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
     color: Colors.textPrimary,
     marginBottom: 7,

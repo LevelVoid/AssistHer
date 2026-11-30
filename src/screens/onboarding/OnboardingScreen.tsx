@@ -647,7 +647,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   backArrow: {
-    fontSize: 22,
+    fontSize: 24,
     color: Colors.primary,
   },
   stepCounterSpacer: {
@@ -756,7 +756,7 @@ const styles = StyleSheet.create({
     backgroundColor: `${Colors.primary}15`, // ~10% opacity, like iOS withAlphaComponent(0.1)
   },
   selectionEmoji: {
-    fontSize: 24,
+    fontSize: 26,
     marginRight: Spacing.md,
   },
   selectionTextContainer: {

@@ -257,7 +257,7 @@ const styles = StyleSheet.create({
     width: 40, height: 40, borderRadius: 20,
     backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',
   },
-  topTitle: {color: Colors.white, fontSize: 17, fontWeight: '700'},
+  topTitle: {color: Colors.white, fontSize: 19, fontWeight: '700'},
   frameWrap: {alignItems: 'center', gap: 14},
   barcodeBox: {
     width: 280, height: 150, borderRadius: 20,
@@ -265,7 +265,7 @@ const styles = StyleSheet.create({
   },
   loadingPill: {flexDirection: 'row', alignItems: 'center', gap: 8},
   hintText: {
-    color: Colors.white, fontSize: 13, fontWeight: '600',
+    color: Colors.white, fontSize: 15, fontWeight: '600',
     backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14,
   },
   permRoot: {
@@ -290,7 +290,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 24,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
-  primaryBtnText: {color: Colors.white, fontSize: 16, fontWeight: '700'},
+  primaryBtnText: {color: Colors.white, fontSize: 18, fontWeight: '700'},
   retakeBtn: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: Spacing.md, paddingVertical: 10},
   retakeText: {...Typography.callout, color: Colors.primary, fontWeight: '600'},
 });

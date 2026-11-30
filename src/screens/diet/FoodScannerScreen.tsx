@@ -223,14 +223,14 @@ const styles = StyleSheet.create({
     width: 40, height: 40, borderRadius: 20,
     backgroundColor: 'rgba(0,0,0,0.45)', alignItems: 'center', justifyContent: 'center',
   },
-  topTitle: {color: Colors.white, fontSize: 17, fontWeight: '700'},
+  topTitle: {color: Colors.white, fontSize: 19, fontWeight: '700'},
   frameWrap: {alignItems: 'center', gap: 14},
   frameBox: {
     width: 260, height: 260, borderRadius: 28,
     borderWidth: 2.5, borderColor: 'rgba(255,255,255,0.85)',
   },
   hintText: {
-    color: Colors.white, fontSize: 13, fontWeight: '600',
+    color: Colors.white, fontSize: 15, fontWeight: '600',
     backgroundColor: 'rgba(0,0,0,0.45)', paddingHorizontal: 14, paddingVertical: 6, borderRadius: 14,
   },
   bottomBar: {alignItems: 'center', paddingBottom: 16},
@@ -243,7 +243,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row', alignItems: 'center', gap: 10,
     backgroundColor: 'rgba(0,0,0,0.72)', paddingHorizontal: 20, paddingVertical: 14, borderRadius: 24,
   },
-  analyzingText: {color: Colors.white, fontWeight: '600', fontSize: 14},
+  analyzingText: {color: Colors.white, fontWeight: '600', fontSize: 16},
   permRoot: {
     flex: 1, backgroundColor: Colors.primaryLight, alignItems: 'center',
     justifyContent: 'center', padding: Spacing.xl, gap: 12,
@@ -255,7 +255,7 @@ const styles = StyleSheet.create({
   confirmHeader: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: Spacing.md},
   confirmTitle: {...Typography.title2, color: Colors.textPrimary},
   tagPill: {backgroundColor: '#fee6f3', paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10},
-  tagText: {color: Colors.primary, fontSize: 12, fontWeight: '700'},
+  tagText: {color: Colors.primary, fontSize: 14, fontWeight: '700'},
   card: {backgroundColor: Colors.white, borderRadius: 20, padding: Spacing.lg, marginBottom: Spacing.lg},
   label: {...Typography.caption1, color: Colors.textSecondary, fontWeight: '600', marginBottom: 6},
   input: {
@@ -268,7 +268,7 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.primary, borderRadius: 16, paddingVertical: 15, paddingHorizontal: 24,
     flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8,
   },
-  primaryBtnText: {color: Colors.white, fontSize: 16, fontWeight: '700'},
+  primaryBtnText: {color: Colors.white, fontSize: 18, fontWeight: '700'},
   retakeBtn: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, marginTop: Spacing.md, paddingVertical: 10},
   retakeText: {...Typography.callout, color: Colors.primary, fontWeight: '600'},
 });

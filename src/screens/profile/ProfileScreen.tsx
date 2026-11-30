@@ -60,7 +60,7 @@ const pm = StyleSheet.create({
     flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
   rowText: {...Typography.body, color: Colors.textPrimary},
   rowTextSelected: {color: Colors.primary, fontWeight: '600'},
-  check: {color: Colors.primary, fontWeight: '700', fontSize: 18},
+  check: {color: Colors.primary, fontWeight: '700', fontSize: 20},
 });
 
 // ── Section helpers ───────────────────────────────────────────────────────
@@ -126,7 +126,7 @@ const ir = StyleSheet.create({
   value: {...Typography.body, color: Colors.textSecondary},
   placeholder: {color: Colors.textTertiary, fontStyle: 'italic'},
   input: {...Typography.body, color: Colors.primary, minWidth: 100, textAlign: 'right'},
-  chevron: {color: Colors.textTertiary, fontSize: 20, fontWeight: '300'},
+  chevron: {color: Colors.textTertiary, fontSize: 22, fontWeight: '300'},
 });
 
 // ── Age from DOB ──────────────────────────────────────────────────────────
@@ -251,12 +251,12 @@ export default function ProfileScreen() {
             <TouchableOpacity
               onPress={() => setHeightUnit(u => (u === 'cm' ? 'in' : 'cm'))}
               style={{backgroundColor: Colors.white, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10}}>
-              <Text style={{fontSize: 11, fontWeight: '700', color: Colors.primary}}>{heightUnit.toUpperCase()}</Text>
+              <Text style={{fontSize: 13, fontWeight: '700', color: Colors.primary}}>{heightUnit.toUpperCase()}</Text>
             </TouchableOpacity>
             <TouchableOpacity
               onPress={() => setWeightUnit(u => (u === 'kg' ? 'lbs' : 'kg'))}
               style={{backgroundColor: Colors.white, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10}}>
-              <Text style={{fontSize: 11, fontWeight: '700', color: Colors.primary}}>{weightUnit.toUpperCase()}</Text>
+              <Text style={{fontSize: 13, fontWeight: '700', color: Colors.primary}}>{weightUnit.toUpperCase()}</Text>
             </TouchableOpacity>
           </View>
         </View>
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
     shadowColor: Colors.primary, shadowOffset: {width: 0, height: 4},
     shadowOpacity: 0.3, shadowRadius: 8, elevation: 4,
   },
-  avatarText: {color: Colors.white, fontSize: 28, fontWeight: '700'},
+  avatarText: {color: Colors.white, fontSize: 30, fontWeight: '700'},
   userName: {...Typography.title1, color: Colors.textPrimary, marginBottom: 4},
   userSub: {...Typography.callout, color: Colors.textTertiary},
   card: {

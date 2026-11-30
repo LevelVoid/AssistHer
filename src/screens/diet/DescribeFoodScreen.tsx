@@ -282,7 +282,7 @@ const styles = StyleSheet.create({
     gap: 8,
   },
   btnDisabled: {opacity: 0.5},
-  primaryBtnText: {color: Colors.white, fontSize: 16, fontWeight: '700'},
+  primaryBtnText: {color: Colors.white, fontSize: 18, fontWeight: '700'},
   secondaryBtn: {
     marginTop: Spacing.md,
     paddingVertical: 12,
@@ -301,7 +301,7 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 10,
   },
-  tagText: {color: Colors.primary, fontSize: 12, fontWeight: '700'},
+  tagText: {color: Colors.primary, fontSize: 14, fontWeight: '700'},
   card: {
     backgroundColor: Colors.white,
     borderRadius: 20,

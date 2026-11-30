@@ -86,7 +86,7 @@ const ts = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  val: {minWidth: 74, textAlign: 'center', fontWeight: '700', color: Colors.primary, fontSize: 14},
+  val: {minWidth: 74, textAlign: 'center', fontWeight: '700', color: Colors.primary, fontSize: 16},
 });
 
 export default function RemindersScreen() {

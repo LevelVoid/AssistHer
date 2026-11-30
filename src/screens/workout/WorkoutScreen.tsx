@@ -232,12 +232,12 @@ const rc = StyleSheet.create({
     height: 20,
   },
   timeIcon: {
-    fontSize: 10,
+    fontSize: 12,
     marginRight: 4,
     color: '#8A5A5E',
   },
   timeText: {
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '500',
     color: '#8A5A5E',
   },
@@ -254,7 +254,7 @@ const rc = StyleSheet.create({
     gap: 4,
   },
   recText: {
-    fontSize: 10,
+    fontSize: 12,
     fontWeight: '500',
     color: '#D4516A',
   },
@@ -351,7 +351,7 @@ const rd = StyleSheet.create({
   exRow: { flexDirection: 'row', alignItems: 'flex-start', paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider },
   exImage: { width: 60, height: 60, borderRadius: 8, marginRight: Spacing.md, backgroundColor: Colors.primaryLight },
   exNum: { width: 40, height: 40, borderRadius: 20, backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md, marginTop: 4 },
-  exNumText: { color: Colors.white, fontWeight: '700', fontSize: 16 },
+  exNumText: { color: Colors.white, fontWeight: '700', fontSize: 18 },
   exInfo: { flex: 1, paddingTop: 4 },
   exName: { ...Typography.callout, color: Colors.textPrimary, fontWeight: '600', marginBottom: 4 },
   exDesc: { ...Typography.caption1, color: Colors.textSecondary, lineHeight: 16 },
@@ -415,7 +415,7 @@ const mr = StyleSheet.create({
     paddingHorizontal: 12, paddingTop: 6, paddingBottom: 12,
   },
   name: {
-    ...Typography.body, fontSize: 16, color: Colors.textPrimary,
+    ...Typography.body, fontSize: 18, color: Colors.textPrimary,
     fontWeight: '600', marginBottom: 4,
   },
   timeTag: {
@@ -424,7 +424,7 @@ const mr = StyleSheet.create({
     gap: 4, height: 20, marginBottom: 8,
   },
   timeText: {
-    fontSize: 11, fontWeight: '500', color: '#8A5A5E',
+    fontSize: 13, fontWeight: '500', color: '#8A5A5E',
   },
   actions: {
     flexDirection: 'row', gap: 6, alignItems: 'center',
@@ -559,7 +559,7 @@ export default function WorkoutScreen() {
             onPress={() => { setEditingRoutine(null); setShowCreate(true); }}>
             <View style={styles.emptyIconWrap}>
               {/* <Dumbbell color={Colors.primary} size={28} /> */}
-              <Text style={{ color: '#fe7a96', fontSize: 28 }}>+</Text>
+              <Text style={{ color: '#fe7a96', fontSize: 30 }}>+</Text>
             </View>
             <Text style={styles.emptyText}>Create your first routine</Text>
           </TouchableOpacity>
@@ -649,7 +649,7 @@ const styles = StyleSheet.create({
     elevation: 3,
   },
   largeTitle: {
-    fontSize: 32,
+    fontSize: 34,
     fontWeight: '800',
     color: Colors.textPrimary,
     marginBottom: Spacing.md,

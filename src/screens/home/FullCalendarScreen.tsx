@@ -329,7 +329,7 @@ const styles = StyleSheet.create({
     borderColor: '#FE7A96',
   },
   dayText: {
-    fontSize: 14,
+    fontSize: 16,
     color: Colors.textPrimary,
     fontWeight: '500',
   },
@@ -392,7 +392,7 @@ const styles = StyleSheet.create({
   periodBannerText: {
     color: Colors.primary,
     fontWeight: '700',
-    fontSize: 13,
+    fontSize: 15,
   },
   symptomChipWrap: {
     flexDirection: 'row',
@@ -408,7 +408,7 @@ const styles = StyleSheet.create({
   },
   symptomChipText: {
     color: Colors.textPrimary,
-    fontSize: 13,
+    fontSize: 15,
     fontWeight: '600',
   },
   noSymptoms: {
@@ -429,6 +429,6 @@ const styles = StyleSheet.create({
   logPeriodBtnText: {
     color: Colors.white,
     fontWeight: '700',
-    fontSize: 15,
+    fontSize: 17,
   },
 });

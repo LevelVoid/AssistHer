@@ -99,7 +99,7 @@ const ep = StyleSheet.create({
   rowInfo: {flex: 1},
   rowName: {...Typography.callout, color: Colors.textPrimary, fontWeight: '600'},
   rowMeta: {...Typography.caption1, color: Colors.textTertiary, marginTop: 2, textTransform: 'capitalize'},
-  plus: {fontSize: 24, color: Colors.primary, fontWeight: '300'},
+  plus: {fontSize: 26, color: Colors.primary, fontWeight: '300'},
 });
 
 // ── Exercise row in the routine builder ───────────────────────────────────
@@ -191,7 +191,7 @@ const er = StyleSheet.create({
   stepper: {flexDirection: 'row', alignItems: 'center', gap: 10},
   stepBtn: {width: 32, height: 32, borderRadius: 16, backgroundColor: Colors.primaryLight,
     alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: Colors.primaryBorder},
-  stepTxt: {fontSize: 18, color: Colors.primary, fontWeight: '700', lineHeight: 20},
+  stepTxt: {fontSize: 20, color: Colors.primary, fontWeight: '700', lineHeight: 20},
   stepVal: {...Typography.title3, color: Colors.textPrimary, minWidth: 36, textAlign: 'center'},
 });
 

@@ -97,7 +97,7 @@ const ro = StyleSheet.create({
     alignItems: 'center', justifyContent: 'center', zIndex: 99,
   },
   label: {...Typography.title3, color: '#aaa', marginBottom: 8},
-  time: {fontSize: 72, fontWeight: '800', color: Colors.white, marginBottom: Spacing.xl},
+  time: {fontSize: 74, fontWeight: '800', color: Colors.white, marginBottom: Spacing.xl},
   skip: {backgroundColor: Colors.primary, borderRadius: 14, paddingHorizontal: 24, paddingVertical: 10},
   skipText: {...Typography.callout, color: Colors.white, fontWeight: '700'},
   endBtn: {flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.divider, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 16, gap: 4},
@@ -442,7 +442,7 @@ const s = StyleSheet.create({
     borderWidth: 2, borderColor: Colors.primaryBorder,
     shadowColor: Colors.primary, shadowOffset: {width: 0, height: 4}, shadowOpacity: 0.1, shadowRadius: 10, elevation: 3,
   },
-  timerText: {fontSize: 56, fontWeight: '800', color: Colors.primary, letterSpacing: -2},
+  timerText: {fontSize: 58, fontWeight: '800', color: Colors.primary, letterSpacing: -2},
   timerLabel: {...Typography.caption1, color: Colors.textTertiary, marginTop: 2},
 
   paceRow: {flexDirection: 'row', gap: 8, marginBottom: Spacing.lg},

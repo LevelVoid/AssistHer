@@ -334,7 +334,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   daySelected: {backgroundColor: '#FE7A96'},
-  dayText: {fontSize: 14, color: Colors.textPrimary, fontWeight: '500'},
+  dayText: {fontSize: 16, color: Colors.textPrimary, fontWeight: '500'},
   dayTextSelected: {color: Colors.white, fontWeight: '700'},
   workoutDot: {
     width: 5,
@@ -363,7 +363,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 4,
   },
-  statVal: {fontSize: 20, fontWeight: '700', color: Colors.textPrimary},
+  statVal: {fontSize: 22, fontWeight: '700', color: Colors.textPrimary},
   statLbl: {...Typography.caption1, color: Colors.textSecondary},
   emptyCard: {
     backgroundColor: Colors.white,

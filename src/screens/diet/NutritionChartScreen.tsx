@@ -223,7 +223,7 @@ const styles = StyleSheet.create({
     borderRadius: 16,
     alignItems: 'center',
   },
-  pillText: {fontSize: 12, fontWeight: '700', color: Colors.textSecondary},
+  pillText: {fontSize: 14, fontWeight: '700', color: Colors.textSecondary},
   card: {
     backgroundColor: Colors.white,
     borderRadius: 20,
@@ -241,6 +241,6 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.lg,
   },
   subLabel: {...Typography.caption1, color: Colors.textSecondary},
-  bigVal: {fontSize: 26, fontWeight: '700', marginTop: 2},
-  targetVal: {fontSize: 16, fontWeight: '700', color: Colors.textPrimary, marginTop: 2},
+  bigVal: {fontSize: 28, fontWeight: '700', marginTop: 2},
+  targetVal: {fontSize: 18, fontWeight: '700', color: Colors.textPrimary, marginTop: 2},
 });

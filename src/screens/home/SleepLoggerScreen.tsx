@@ -252,7 +252,7 @@ const styles = StyleSheet.create({
   timeValue: {
     minWidth: 82,
     textAlign: 'center',
-    fontSize: 16,
+    fontSize: 18,
     fontWeight: '700',
     color: '#5A4DD9',
   },
@@ -269,7 +269,7 @@ const styles = StyleSheet.create({
     borderColor: '#EADDE0',
   },
   durationLabel: {...Typography.body, color: Colors.textSecondary},
-  durationValue: {fontSize: 22, fontWeight: '700', color: '#5A4DD9'},
+  durationValue: {fontSize: 24, fontWeight: '700', color: '#5A4DD9'},
   sectionHeading: {
     ...Typography.callout,
     fontWeight: '700',

@@ -303,7 +303,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   segmentActive: {backgroundColor: '#5A4DD9'},
-  segmentText: {fontSize: 13, fontWeight: '600', color: Colors.textSecondary},
+  segmentText: {fontSize: 15, fontWeight: '600', color: Colors.textSecondary},
   segmentTextActive: {color: Colors.white},
   card: {
     backgroundColor: Colors.white,
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
     marginBottom: Spacing.md,
   },
   chartLabel: {...Typography.callout, color: Colors.textSecondary, fontWeight: '600'},
-  chartAvg: {fontSize: 22, fontWeight: '700', color: '#5A4DD9'},
+  chartAvg: {fontSize: 24, fontWeight: '700', color: '#5A4DD9'},
   obsHeader: {flexDirection: 'row', alignItems: 'center', gap: 8, marginBottom: Spacing.sm},
   sectionTitle: {
     ...Typography.callout,
@@ -340,5 +340,5 @@ const styles = StyleSheet.create({
     gap: 6,
     marginTop: Spacing.md,
   },
-  nlmLinkText: {fontSize: 13, fontWeight: '700', color: '#5A4DD9'},
+  nlmLinkText: {fontSize: 15, fontWeight: '700', color: '#5A4DD9'},
 });

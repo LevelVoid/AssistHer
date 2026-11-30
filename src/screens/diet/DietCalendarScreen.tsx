@@ -318,7 +318,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   daySelected: {backgroundColor: '#FE7A96'},
-  dayText: {fontSize: 14, color: Colors.textPrimary, fontWeight: '500'},
+  dayText: {fontSize: 16, color: Colors.textPrimary, fontWeight: '500'},
   dayTextSelected: {color: Colors.white, fontWeight: '700'},
   mealDot: {
     width: 5,
@@ -349,7 +349,7 @@ const styles = StyleSheet.create({
     borderBottomColor: Colors.divider,
   },
   macroPill: {alignItems: 'center', flex: 1},
-  macroVal: {fontSize: 17, fontWeight: '700', color: Colors.textPrimary},
+  macroVal: {fontSize: 19, fontWeight: '700', color: Colors.textPrimary},
   macroLbl: {...Typography.caption1, color: Colors.textSecondary, marginTop: 2},
   mealRow: {
     flexDirection: 'row',

@@ -477,7 +477,7 @@ const styles = StyleSheet.create({
   navTitle: {...Typography.title3, color: Colors.textPrimary},
   navSubtitle: {...Typography.caption1, color: Colors.primary, marginTop: 2},
   clearBtn: {padding: Spacing.sm},
-  clearBtnText: {fontSize: 22, color: Colors.textSecondary},
+  clearBtnText: {fontSize: 24, color: Colors.textSecondary},
 
   // List
   listContent: {paddingHorizontal: Spacing.lg, paddingTop: Spacing.md},
@@ -496,7 +496,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
     marginBottom: 2,
   },
-  botAvatarText: {color: Colors.white, fontWeight: '700', fontSize: 13},
+  botAvatarText: {color: Colors.white, fontWeight: '700', fontSize: 15},
   bubble: {
     maxWidth: '75%',
     borderRadius: 18,
@@ -579,5 +579,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   sendBtnDisabled: {opacity: 0.4},
-  sendBtnText: {color: Colors.white, fontSize: 20, fontWeight: '700', marginTop: -2},
+  sendBtnText: {color: Colors.white, fontSize: 22, fontWeight: '700', marginTop: -2},
 });
