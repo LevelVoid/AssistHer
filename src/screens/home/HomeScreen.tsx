@@ -28,13 +28,20 @@ import {
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import {Colors, Typography, Spacing} from '../../theme';
-import {getCurrentCyclePhase, startPeriod, getPhaseName, getPhaseQuote} from '../../models/stores/CycleDataStore';
-import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
+import {getCurrentCyclePhase, startPeriod, getPhaseName, getPhaseQuote, getRecentCompletedCycles} from '../../models/stores/CycleDataStore';
+import {getOrCreateTodayContext, getLastNDaysContexts} from '../../models/stores/DailyContextStore';
 import {getUser} from '../../models/stores/UserStore';
 import {aiBrain} from '../../services/ai/AIBrain';
 import type {GoalCard} from '../../services/ai/FirebaseAIHybridEngine';
 import {ALL_SIGNALS, PCOSSignal} from '../../models/stores/SignalDataStore';
 import {SignalDetailScreen} from './SignalDetailScreen';
+import {
+  SleepCard,
+  CyclePatternsCard,
+  SymptomPatternsSection,
+  type CycleBarPoint,
+  type SymptomPatternItem,
+} from './HomePatternCards';
 import {ImageMap} from '../../assets/images/ImageMap';
 import {MessageCircleHeart, CalendarPlus, Pill, Utensils, Dumbbell, MessageCircle, Check, Hand, Plus} from 'lucide-react-native';
 
@@ -674,6 +681,10 @@ export default function HomeScreen() {
   const [showLogPeriodModal, setShowLogPeriodModal] = useState(false);
   const [selectedSignal, setSelectedSignal] = useState<PCOSSignal | null>(null);
   const [todaySymptoms, setTodaySymptoms] = useState<string[]>([]);
+  const [sleepHours, setSleepHours] = useState<number | null>(null);
+  const [sleepQuality, setSleepQuality] = useState<string | null>(null);
+  const [cycleBars, setCycleBars] = useState<CycleBarPoint[]>([]);
+  const [symptomPatterns, setSymptomPatterns] = useState<SymptomPatternItem[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [userName, setUserName] = useState('');
 
@@ -691,9 +702,57 @@ export default function HomeScreen() {
       if (user) setUserName(user.name.split(' ')[0]);
 
       const ctx = await getOrCreateTodayContext();
-      const {getSymptomsForContext} = await import('../../models/stores/SymptomLogStore');
+      setSleepHours(ctx.sleepDurationHours ?? null);
+      setSleepQuality(ctx.sleepQuality ?? null);
+
+      const {getSymptomsForContext, getSymptomFrequency} = await import('../../models/stores/SymptomLogStore');
       const logs = await getSymptomsForContext(ctx.id);
       setTodaySymptoms(Array.from(new Set(logs.map(l => l.symptomName))));
+
+      // Cycle patterns (last 6 completed cycles)
+      const completed = await getRecentCompletedCycles(6);
+      const bars: CycleBarPoint[] = completed
+        .filter(c => c.cycleLength && c.cycleLength > 0)
+        .reverse()
+        .map(c => {
+          const d = new Date(c.startDate);
+          const label = isNaN(d.getTime())
+            ? c.startDate.slice(5)
+            : d.toLocaleDateString('en-IN', {month: 'short'});
+          return {label, length: c.cycleLength!};
+        });
+      setCycleBars(bars);
+
+      // Symptom patterns (last 90 days across 3 30-day buckets)
+      const recentContexts = await getLastNDaysContexts(90);
+      const allIds = recentContexts.map(c => c.id);
+      const freq = await getSymptomFrequency(allIds);
+      const topEntries = Object.entries(freq)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6);
+
+      const nowMs = Date.now();
+      const bucketIds: [string[], string[], string[]] = [[], [], []];
+      for (const c of recentContexts) {
+        const diffDays = Math.floor((nowMs - new Date(c.date).getTime()) / 86400000);
+        if (diffDays < 30) bucketIds[2].push(c.id);
+        else if (diffDays < 60) bucketIds[1].push(c.id);
+        else bucketIds[0].push(c.id);
+      }
+      const [b0, b1, b2] = await Promise.all([
+        getSymptomFrequency(bucketIds[0]),
+        getSymptomFrequency(bucketIds[1]),
+        getSymptomFrequency(bucketIds[2]),
+      ]);
+
+      setSymptomPatterns(
+        topEntries.map(([name, count]) => ({
+          name,
+          count,
+          iconKey: SYMPTOM_META[name.toLowerCase()]?.icon,
+          trend: [b0[name] ?? 0, b1[name] ?? 0, b2[name] ?? 0],
+        })),
+      );
     } catch (e) {
       console.warn('[HomeScreen] loadData error:', e);
     }
@@ -788,6 +847,26 @@ export default function HomeScreen() {
         <QuickActions navigation={navigation} />
 
         <DailyGoalsCard goals={goals} loading={goalsLoading} />
+
+        {/* Section 4 — Sleep Card */}
+        <SleepCard
+          sleepHours={sleepHours}
+          sleepQuality={sleepQuality}
+          onPressReport={() => navigation.navigate('SleepReport')}
+          onPressLogSleep={() => navigation.navigate('SleepLogger')}
+        />
+
+        {/* Section 5 — Cycle Patterns */}
+        <CyclePatternsCard
+          cycles={cycleBars}
+          onPressCalendar={() => navigation.navigate('FullCalendar')}
+        />
+
+        {/* Section 6 — Symptom Patterns */}
+        <SymptomPatternsSection
+          patterns={symptomPatterns}
+          onPressLog={() => setShowLoggerModal(true)}
+        />
 
       </ScrollView>
 
