@@ -97,7 +97,7 @@ export function getSignal(symptomName: string): PCOSSignal | undefined {
 `;
 
 fs.writeFileSync(
-  '/Users/pradeepbiswas/Projects/Adira-android/src/models/stores/SignalDataStore.ts',
+  path.join(__dirname, 'src/models/stores/SignalDataStore.ts'),
   ts
 );
 

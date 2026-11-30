@@ -12,7 +12,20 @@
           "package_name": "com.assisther.pcosapp"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "134089969954-u5h4doo36jjaauiond975fjkoclpqfrl.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.assisther.pcosapp",
+            "certificate_hash": "5e8f16062ea3cd2c4a0d547876baa6f38cabf625"
+          }
+        },
+        {
+          "client_id": "134089969954-mmbv0222f6g82p8ocfceiab1ev63i4hl.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyAvBQbp7jvSSrtqsxgWwRvIJY0ftMByl0E"
@@ -20,7 +33,12 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "134089969954-mmbv0222f6g82p8ocfceiab1ev63i4hl.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
         }
       }
     }

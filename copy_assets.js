@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 
 const sourceDir = '/Users/pradeepbiswas/Projects/MITWPU_Group2_PCOS_App';
-const targetDir = '/Users/pradeepbiswas/Projects/Adira-android/src/assets/images';
+const targetDir = path.join(__dirname, 'src/assets/images');
 
 fs.mkdirSync(targetDir, { recursive: true });
 

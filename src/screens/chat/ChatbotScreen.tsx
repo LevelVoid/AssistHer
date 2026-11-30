@@ -2,7 +2,7 @@
  * ChatbotScreen — full port of ChatbotViewController.swift.
  *
  * Features matched from iOS:
- *   - Welcome message on first load ("Hi! I'm Adira, your PCOS health coach…")
+ *   - Welcome message on first load ("Hi! I'm AssistHer, your PCOS health coach…")
  *   - Quick prompt suggestions on empty state
  *   - User/AI bubble layout (right-aligned pink / left-aligned white)
  *   - Animated typing indicator (3-dot bounce)

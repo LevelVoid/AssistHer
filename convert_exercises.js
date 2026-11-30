@@ -70,5 +70,5 @@ export function getExercise(name: string): Exercise | undefined {
 }
 `;
 
-fs.writeFileSync('/Users/pradeepbiswas/Projects/Adira-android/src/models/stores/ExerciseDataStore.ts', tsCode);
+fs.writeFileSync(require('path').join(__dirname, 'src/models/stores/ExerciseDataStore.ts'), tsCode);
 console.log('Done converting ExerciseDataStore.');
