@@ -16,7 +16,6 @@
     "@react-navigation/bottom-tabs": "^7.16.0",
     "@react-navigation/native": "^7.2.4",
     "@react-navigation/native-stack": "^7.15.0",
-    "llama.rn": "^0.12.0",
     "lucide-react-native": "^1.16.0",
     "react": "19.2.3",
     "react-native": "0.85.3",

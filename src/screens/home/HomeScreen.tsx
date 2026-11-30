@@ -32,7 +32,7 @@ import {getCurrentCyclePhase, startPeriod, getPhaseName, getPhaseQuote} from '..
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 import {getUser} from '../../models/stores/UserStore';
 import {aiBrain} from '../../services/ai/AIBrain';
-import type {GoalCard} from '../../services/ai/CloudModelEngine';
+import type {GoalCard} from '../../services/ai/FirebaseAIHybridEngine';
 import {ALL_SIGNALS, PCOSSignal} from '../../models/stores/SignalDataStore';
 import {SignalDetailScreen} from './SignalDetailScreen';
 import {ImageMap} from '../../assets/images/ImageMap';

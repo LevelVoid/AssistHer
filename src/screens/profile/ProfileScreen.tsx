@@ -294,7 +294,7 @@ export default function ProfileScreen() {
         <SectionHeader title="About" />
         <View style={styles.card}>
           <InfoRow label="App Version" value="1.0.0 (Android)" />
-          <InfoRow label="AI Engine" value="Groq Cloud (Llama 4 Scout)" />
+          <InfoRow label="AI Engine" value="Firebase AI Logic (Hybrid)" />
           <InfoRow label="Database" value="WatermelonDB (SQLite)" />
           <View style={[ir.row, {borderBottomWidth: 0}]}>
             <Text style={ir.label}>Data Storage</Text>

@@ -187,6 +187,14 @@ IMPORTANT: Respond with ONLY a single valid JSON object (no markdown, no extra t
    "category": "string (one of: nutrition, exercise, symptoms)"}
 ]}`;
 
+// ── Sleep Insight Prompt ───────────────────────────────────────────────────
+export const SLEEP_INSIGHT_PROMPT = `You are AssistHer, a PCOS health coach. Given recent sleep hours and user PCOS context, write a concise 2-3 sentence observation on how their sleep pattern may affect cortisol, insulin sensitivity, or cycle health, ending with one practical bedtime tip. Plain text only, no emojis, no markdown.`;
+
+// ── Describe Food / Food Scanner Prompt ────────────────────────────────────
+export const DESCRIBE_FOOD_PROMPT = `Estimate nutritional values for the described or pictured meal (prefer Indian home-cooked portions when applicable).
+Respond with ONLY a valid JSON object:
+{"name":"short dish name","calories":350,"protein":14,"carbs":42,"fats":12,"servingSize":"1 bowl (250g)","impactTag":"High Protein|Low GI|High Fibre|Healthy Fats|Whole Food"}`;
+
 // ── Casual chat phrases (mirrors AIBrain.swift casualPhrases array) ────────
 export const CASUAL_PHRASES = [
   'hey', 'hi', 'hello', 'hii', 'heyy', 'how are you',

@@ -1,145 +1,100 @@
 /**
- * AIBrain — central AI dispatcher. TypeScript port of AIBrain.swift.
+ * AIBrain — central AI dispatcher powered by Firebase AI Logic Hybrid Inference.
  *
- * Engine selection logic (mirrors Swift):
- *   iOS: FoundationModels available? → on-device. Else → CloudModelEngine.
- *   Android: Gemma 4 E2B loaded + device RAM ≥ 6GB? → LocalModelEngine (llama.rn).
- *            Else → CloudModelEngine (Groq).
+ * Inference priority:
+ *   1. Intent fast-path (0ms)          → instant local answers (greetings, cycle day, next period)
+ *   2. Firebase AI Logic Hybrid        → On-device Gemini Nano (PREFER_ON_DEVICE)
+ *                                         with automatic cloud fallback to Gemini 3.5 Flash
+ *                                         protected by Firebase App Check
  *
- * All system prompts, casual phrase detection, context injection, and JSON
- * parsing are 1:1 ports from the Swift implementation.
- *
- * NOTE: LocalModelEngine (llama.rn Gemma 4 E2B) is stubbed here for now
- * and will be wired in Phase 3 once llama.rn is installed and the model
- * download flow is implemented.
+ * Augmented with local PCOSKnowledgeRAG research chunks and SharedContextEngine health context.
  */
 
 import {
-  CloudModelEngine,
+  FirebaseAIHybridEngine,
   parseMealJSON,
   parseGoalsJSON,
-  type ChatMessage,
+  parseDescribedFoodJSON,
   type MealRecommendationOutput,
   type DailyGoalsOutput,
-} from './CloudModelEngine';
+  type DescribedFoodOutput,
+  type InferenceSource,
+} from './FirebaseAIHybridEngine';
 import {
   CHAT_SYSTEM_PROMPT,
-  CASUAL_PHRASES,
+  MEAL_INSTRUCTIONS,
+  GOALS_INSTRUCTIONS,
+  SLEEP_INSIGHT_PROMPT,
+  DESCRIBE_FOOD_PROMPT,
 } from './prompts';
 import {buildContext} from './SharedContextEngine';
-import {LocalModelEngine} from './LocalModelEngine';
-import {modelDownloadService, MODEL_PATH} from './ModelDownloadService';
 import {classifyIntent, buildInstantResponse} from './IntentClassifier';
+import {retrieveResearch, formatRAGContext, parseHealthContext} from './PCOSKnowledgeRAG';
 
-// ── Engine type ────────────────────────────────────────────────────────────
-type EngineType = 'local' | 'cloud';
+export type {
+  FoodCard,
+  MealRecommendationOutput,
+  GoalCard,
+  DailyGoalsOutput,
+  DescribedFoodOutput,
+  InferenceSource,
+} from './FirebaseAIHybridEngine';
 
-// ── AIBrain (singleton, mirrors AIBrain.shared in Swift) ──────────────────
+interface ConversationTurn {
+  role: 'user' | 'assistant';
+  content: string;
+}
 
 class AIBrain {
   private static instance: AIBrain;
 
-  private cloudEngine: CloudModelEngine;
-  private localEngine: LocalModelEngine | null = null;
-  private cloudChatHistory: ChatMessage[] = [];
-  
-  private initPromise: Promise<void> | null = null;
+  private hybridEngine: FirebaseAIHybridEngine;
+  private chatHistory: ConversationTurn[] = [];
+  private _lastInferenceSource: InferenceSource = 'hybrid';
 
-  private constructor(groqApiKey: string) {
-    this.cloudEngine = new CloudModelEngine(groqApiKey);
+  private constructor() {
+    this.hybridEngine = new FirebaseAIHybridEngine();
   }
 
-  static getInstance(groqApiKey: string = ''): AIBrain {
+  static getInstance(): AIBrain {
     if (!AIBrain.instance) {
-      AIBrain.instance = new AIBrain(groqApiKey);
+      AIBrain.instance = new AIBrain();
     }
     return AIBrain.instance;
   }
 
-  // ── Engine selection (mirrors foundationModelsAvailable check) ───────────
-
-  /**
-   * Returns true when the local Gemma model is downloaded and loaded.
-   * Falls back to cloud if not available.
-   */
-  private get localModelAvailable(): boolean {
-    return this.localEngine !== null && this.localEngine.isLoaded;
-  }
-
-  /**
-   * Attempt to initialise the local model if the GGUF is already on disk.
-   * Called once at startup — silent failure routes to cloud.
-   */
-  async tryInitLocalModel(): Promise<void> {
-    if (this.localEngine && this.localEngine.isLoaded) {
-      return; // Already loaded in memory!
-    }
-    if (this.initPromise) {
-      return this.initPromise; // Wait for the ongoing initialization
-    }
-    
-    this.initPromise = (async () => {
-      try {
-        const downloaded = await modelDownloadService.isModelDownloaded();
-        if (!downloaded) return;
-        const engine = new LocalModelEngine(MODEL_PATH);
-        await engine.load();
-        this.localEngine = engine;
-        console.log('[AIBrain] Local Gemma engine ready ✓');
-      } catch (e) {
-        console.warn('[AIBrain] Local model init failed:', e);
-        this.localEngine = null;
-      } finally {
-        this.initPromise = null;
-      }
-    })();
-    
-    return this.initPromise;
-  }
-
-  get activeEngine(): EngineType {
-    return this.localModelAvailable ? 'local' : 'cloud';
-  }
-
   get isAvailable(): boolean {
-    // Cloud is always available as long as there's network
-    return true;
+    return this.hybridEngine.isAvailable;
   }
 
-  // ── Chat ──────────────────────────────────────────────────────────────────
+  get lastInferenceSource(): InferenceSource {
+    return this._lastInferenceSource;
+  }
 
-  /**
-   * Send a chat message and get a response.
-   * Mirrors AIBrain.swift sendChatMessage(_:context:).
-   *
-   * Logic:
-   * 1. Detect casual messages (≤2 words or in casualPhrases list)
-   * 2. For substantive questions: inject health context as background data
-   * 3. Route to local engine if available, else cloud
-   * 4. Maintain multi-turn history on cloud path
-   */
-  /**
-   * Send a chat message and get a response.
-   * Priority:
-   *   1. Intent fast-path  → instant answer (0ms, no Gemma)
-   *   2. Local Gemma       → on-device inference with streaming
-   *   3. Cloud fallback    → Groq API
-   */
+  // ── Chat (Hybrid streaming + RAG) ─────────────────────────────────────────
+
   async sendChatMessage(
     text: string,
     context: string,
     onToken?: (token: string) => void,
-  ): Promise<{reply: string; engine: EngineType}> {
-
-    // ── 1. Intent fast-path (0ms) ─────────────────────────────────────────
+  ): Promise<{reply: string; source: InferenceSource}> {
+    // 1. Intent fast-path (0ms)
     const classified = classifyIntent(text);
     const instantReply = buildInstantResponse(classified.intent, context);
     if (instantReply) {
-      console.log('[AIBrain] Fast-path:', classified.intent, '(0ms, no Gemma)');
-      return {reply: instantReply, engine: 'local'};
+      this._lastInferenceSource = 'fast_path';
+      return {reply: instantReply, source: 'fast_path'};
     }
 
-    // ── 2. Build message for Gemma / cloud ───────────────────────────────
+    // 2. RAG retrieval from local PCOS research corpus
+    const healthCtx = parseHealthContext(context);
+    const researchEntries = retrieveResearch(text, healthCtx, 2);
+    const ragContext = formatRAGContext(researchEntries);
+
+    const systemPrompt = ragContext
+      ? `${CHAT_SYSTEM_PROMPT}\n\n${ragContext}`
+      : CHAT_SYSTEM_PROMPT;
+
     const trimmed = text.toLowerCase().trim();
     const isPeriodQuestion =
       trimmed.includes('period') ||
@@ -154,126 +109,171 @@ class AIBrain {
       }
     }
 
-    const contextualMessage = `[BACKGROUND HEALTH DATA — use only if relevant:]
+    // Include recent conversation turns (last 4 messages) for multi-turn continuity
+    const recentHistory = this.chatHistory
+      .slice(-4)
+      .map(t => `${t.role === 'user' ? 'User' : 'AssistHer'}: ${t.content}`)
+      .join('\n');
+
+    const historyBlock = recentHistory
+      ? `[RECENT CONVERSATION]\n${recentHistory}\n[END RECENT CONVERSATION]\n\n`
+      : '';
+
+    const userPrompt = `${historyBlock}[BACKGROUND HEALTH DATA — use only if relevant:]
 ${context}${periodHint}
 [END BACKGROUND DATA]
 User: ${text}`;
 
-    // ── 3. Local Gemma path ───────────────────────────────────────────────
-    if (this.localModelAvailable) {
-      const reply = await this.localEngine!.chat(
-        CHAT_SYSTEM_PROMPT,
-        contextualMessage,
-        onToken,
-      );
-      return {reply, engine: 'local'};
+    // 3. Firebase AI Logic Hybrid Inference (PREFER_ON_DEVICE → Gemini 3.5 Flash cloud fallback)
+    const result = onToken
+      ? await this.hybridEngine.generateTextStream(systemPrompt, userPrompt, onToken, {
+          mode: 'prefer_on_device',
+          temperature: 0.7,
+          maxOutputTokens: 512,
+        })
+      : await this.hybridEngine.generateText(systemPrompt, userPrompt, {
+          mode: 'prefer_on_device',
+          temperature: 0.7,
+          maxOutputTokens: 512,
+        });
+
+    const reply = result.text.trim();
+    this._lastInferenceSource = result.inferenceSource;
+
+    this.chatHistory.push({role: 'user', content: text});
+    this.chatHistory.push({role: 'assistant', content: reply});
+    if (this.chatHistory.length > 10) {
+      this.chatHistory = this.chatHistory.slice(-10);
     }
 
-    throw new Error('Local AI Model is not ready. Cloud fallback is disabled.');
+    return {reply, source: result.inferenceSource};
   }
 
-  // ── Meal Recommendations ───────────────────────────────────────────────
+  // ── Meal Recommendations (Hybrid JSON) ────────────────────────────────────
 
-  /**
-   * Generate 3 Indian meal recommendations.
-   * Mirrors AIBrain.swift generateMealRecommendations(context:).
-   */
   async generateMealRecommendations(
     context: string,
-  ): Promise<{output: MealRecommendationOutput; engine: EngineType}> {
-    if (this.localModelAvailable) {
-      const output = await this.localEngine!.generateMealJSON(context);
-      return {output, engine: 'local'};
-    }
-    
-    throw new Error('Local AI Model is not ready. Cloud fallback is disabled.');
+  ): Promise<{output: MealRecommendationOutput; source: InferenceSource}> {
+    const healthCtx = parseHealthContext(context);
+    const researchEntries = retrieveResearch('diet food meal eat PCOS', healthCtx, 2);
+    const ragContext = formatRAGContext(researchEntries);
+    const systemPrompt = ragContext
+      ? `${MEAL_INSTRUCTIONS}\n\n${ragContext}`
+      : MEAL_INSTRUCTIONS;
+
+    const result = await this.hybridEngine.generateJSON(systemPrompt, context, {
+      mode: 'prefer_on_device',
+      temperature: 0.5,
+      maxOutputTokens: 768,
+    });
+    this._lastInferenceSource = result.inferenceSource;
+    return {
+      output: parseMealJSON(result.text),
+      source: result.inferenceSource,
+    };
   }
 
-  // ── Daily Goals ────────────────────────────────────────────────────────
+  // ── Daily Goals (Hybrid JSON) ─────────────────────────────────────────────
 
-  /**
-   * Generate 2 personalized daily goals.
-   * Mirrors AIBrain.swift generateDailyGoals(context:).
-   */
   async generateDailyGoals(
     context: string,
-  ): Promise<{output: DailyGoalsOutput; engine: EngineType}> {
-    if (this.localModelAvailable) {
-      const output = await this.localEngine!.generateGoalsJSON(context);
-      return {output, engine: 'local'};
-    }
-    
-    throw new Error('Local AI Model is not ready. Cloud fallback is disabled.');
+  ): Promise<{output: DailyGoalsOutput; source: InferenceSource}> {
+    const result = await this.hybridEngine.generateJSON(GOALS_INSTRUCTIONS, context, {
+      mode: 'prefer_on_device',
+      temperature: 0.5,
+      maxOutputTokens: 512,
+    });
+    this._lastInferenceSource = result.inferenceSource;
+    return {
+      output: parseGoalsJSON(result.text),
+      source: result.inferenceSource,
+    };
   }
 
-  // ── Convenience: auto-build context then dispatch ────────────────────
-  // These are the methods screens actually call — no need to manually
-  // build context strings. Mirrors the implicit context injection in iOS
-  // where SharedContextEngine.shared was called inside the VC before dispatch.
+  // ── Sleep Insight (Hybrid Text) ───────────────────────────────────────────
 
-  /** Chat with auto-built health context + optional streaming callback */
+  async getSleepInsight(sleepSummary: string): Promise<{insight: string; source: InferenceSource}> {
+    const context = await buildContext();
+    const userPrompt = `[HEALTH CONTEXT]\n${context}\n\n[SLEEP DATA]\n${sleepSummary}`;
+    const result = await this.hybridEngine.generateText(SLEEP_INSIGHT_PROMPT, userPrompt, {
+      mode: 'prefer_on_device',
+      temperature: 0.6,
+      maxOutputTokens: 256,
+    });
+    this._lastInferenceSource = result.inferenceSource;
+    return {insight: result.text.trim(), source: result.inferenceSource};
+  }
+
+  // ── Describe Food (Hybrid JSON) ───────────────────────────────────────────
+
+  async describeFood(
+    description: string,
+  ): Promise<{output: DescribedFoodOutput; source: InferenceSource}> {
+    const result = await this.hybridEngine.generateJSON(
+      DESCRIBE_FOOD_PROMPT,
+      `Meal description: ${description}`,
+      {
+        mode: 'prefer_on_device',
+        temperature: 0.3,
+        maxOutputTokens: 384,
+      },
+    );
+    this._lastInferenceSource = result.inferenceSource;
+    return {
+      output: parseDescribedFoodJSON(result.text),
+      source: result.inferenceSource,
+    };
+  }
+
+  // ── Analyze Food Image (Multimodal Gemini Vision) ─────────────────────────
+
+  async analyzeFoodImage(
+    imageBase64: string,
+  ): Promise<{output: DescribedFoodOutput; source: InferenceSource}> {
+    const result = await this.hybridEngine.analyzeImage(
+      DESCRIBE_FOOD_PROMPT,
+      'Identify this meal and estimate its nutritional values per serving.',
+      imageBase64,
+    );
+    this._lastInferenceSource = result.inferenceSource;
+    return {
+      output: parseDescribedFoodJSON(result.text),
+      source: result.inferenceSource,
+    };
+  }
+
+  // ── Convenience wrappers with auto-built health context ───────────────────
+
   async chat(
     text: string,
     onToken?: (token: string) => void,
-  ): Promise<{reply: string; engine: EngineType}> {
+  ): Promise<{reply: string; source: InferenceSource}> {
     const context = await buildContext();
     return this.sendChatMessage(text, context, onToken);
   }
 
-  /** Meal recommendations with auto-built context — used by DietScreen */
-  async getMealRecommendations(): Promise<{output: MealRecommendationOutput; engine: EngineType}> {
+  async getMealRecommendations(): Promise<{
+    output: MealRecommendationOutput;
+    source: InferenceSource;
+  }> {
     const context = await buildContext();
     return this.generateMealRecommendations(context);
   }
 
-  /** Daily goals with auto-built context — used by HomeScreen */
-  async getDailyGoals(): Promise<{output: DailyGoalsOutput; engine: EngineType}> {
+  async getDailyGoals(): Promise<{output: DailyGoalsOutput; source: InferenceSource}> {
     const context = await buildContext();
     return this.generateDailyGoals(context);
   }
 
-  // ── Reset (mirrors AIBrain.swift resetChat()) ─────────────────────────
-
   resetChat(): void {
-    this.cloudChatHistory = [];
-  }
-
-  // ── Local engine control (called by ChatbotScreen) ──────────────────────
-
-  /** Load local Gemma model from a given path (e.g. after download) */
-  async loadLocalModel(path: string): Promise<void> {
-    const engine = new LocalModelEngine(path);
-    await engine.load();
-    this.localEngine = engine;
-    console.log('[AIBrain] Local engine registered — switching to on-device AI');
-  }
-
-  /** Unload local model (to free RAM) */
-  async unloadLocalModel(): Promise<void> {
-    await this.localEngine?.release();
-    this.localEngine = null;
-    console.log('[AIBrain] Local engine cleared — falling back to cloud');
-  }
-
-  /** @deprecated Use loadLocalModel / unloadLocalModel */
-  setLocalEngine(engine: any): void {
-    this.localEngine = engine;
-  }
-
-  clearLocalEngine(): void {
-    this.localEngine = null;
+    this.chatHistory = [];
   }
 }
 
 export default AIBrain;
 
-// ── Convenience singleton export ───────────────────────────────────────────
-// Import this in screens: `import { aiBrain } from '@/services/ai/AIBrain'`
-// Set the API key once at app startup (from env/config).
-export let aiBrain: AIBrain;
+export let aiBrain: AIBrain = AIBrain.getInstance();
 
-export function initAIBrain(groqApiKey: string): void {
-  aiBrain = AIBrain.getInstance(groqApiKey);
-  // Auto-init local model in background on app launch so it's ready for Today/Diet tabs
-  aiBrain.tryInitLocalModel().catch(() => {});
+export function initAIBrain(): void {
+  aiBrain = AIBrain.getInstance();
 }

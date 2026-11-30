@@ -32,10 +32,8 @@ import {
 } from 'react-native';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Colors, Typography, Spacing} from '../../theme';
-import {aiBrain} from '../../services/ai/AIBrain';
+import {aiBrain, type InferenceSource} from '../../services/ai/AIBrain';
 import {saveChatMessage, loadTodayMessages} from '../../models/stores/ChatMessageStore';
-import {modelDownloadService, ModelDownloadService} from '../../services/ai/ModelDownloadService';
-import {GEMMA_MODEL_CONFIG, type ModelStatus} from '../../services/ai/LocalModelEngine';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 interface Message {
@@ -45,55 +43,22 @@ interface Message {
   timestamp: number;
 }
 
-// ── Model Banner — mirrors iOS ChatbotViewController download UI ───────────
-function ModelBanner({
-  status,
-  progress,
-  onDownload,
-  onUnload,
-}: {
-  status: ModelStatus;
-  progress: number;
-  onDownload: () => void;
-  onUnload: () => void;
-}) {
-  if (status === 'ready') {
-    return (
-      <View style={mb.bar}>
-        <View style={mb.dotOn} />
-        <Text style={mb.label}>On-device · {GEMMA_MODEL_CONFIG.name}</Text>
-        <TouchableOpacity onPress={onUnload} style={mb.action}>
-          <Text style={mb.actionText}>Free RAM</Text>
-        </TouchableOpacity>
-      </View>
-    );
-  }
-  if (status === 'downloading') {
-    return (
-      <View style={mb.bar}>
-        <ActivityIndicator size="small" color={Colors.primary} style={{marginRight: 8}} />
-        <Text style={mb.label}>Downloading Gemma… {progress}%</Text>
-        <View style={mb.progressTrack}>
-          <View style={[mb.progressFill, {width: `${progress}%`}]} />
-        </View>
-      </View>
-    );
-  }
-  if (status === 'loading') {
-    return (
-      <View style={mb.bar}>
-        <ActivityIndicator size="small" color={Colors.primary} style={{marginRight: 8}} />
-        <Text style={mb.label}>Loading model into memory…</Text>
-      </View>
-    );
-  }
-  // not_downloaded / error
+// ── Hybrid Inference Status Banner ─────────────────────────────────────────
+function HybridStatusBanner({source}: {source: InferenceSource}) {
+  const label =
+    source === 'on_device'
+      ? 'On-device · Gemini Nano (Firebase AI Logic)'
+      : source === 'in_cloud'
+      ? 'Cloud fallback · Gemini 3.5 Flash (Firebase AI Logic)'
+      : source === 'fast_path'
+      ? 'Instant · On-device fast-path'
+      : 'Hybrid AI · On-device preferred, cloud fallback';
+
   return (
-    <TouchableOpacity style={mb.bar} onPress={onDownload} activeOpacity={0.8}>
-      <View style={mb.dotOff} />
-      <Text style={mb.label}>Cloud mode · Tap to enable on-device AI</Text>
-      <Text style={mb.download}>↓ {ModelDownloadService.formatBytes(GEMMA_MODEL_CONFIG.sizeBytes)}</Text>
-    </TouchableOpacity>
+    <View style={mb.bar}>
+      <View style={source === 'in_cloud' ? mb.dotOff : mb.dotOn} />
+      <Text style={mb.label}>{label}</Text>
+    </View>
   );
 }
 
@@ -241,25 +206,8 @@ export default function ChatbotScreen() {
   const isSendingRef = useRef(false);
   const [showQuickPrompts, setShowQuickPrompts] = useState(true);
 
-  // Model state
-  const [modelStatus, setModelStatus] = useState<ModelStatus>('not_downloaded');
-  const [downloadProgress, setDownloadProgress] = useState(0);
-
-  // Check model status on mount and try to auto-load if already downloaded
-  useEffect(() => {
-    modelDownloadService.onStatusChange(setModelStatus);
-    modelDownloadService.onProgress(p => setDownloadProgress(p.percent));
-    modelDownloadService.getStatus().then(async s => {
-      setModelStatus(s);
-      if (s === 'ready') {
-        if (aiBrain.activeEngine !== 'local') {
-          setModelStatus('loading');
-          await aiBrain.tryInitLocalModel();
-        }
-        setModelStatus(aiBrain.activeEngine === 'local' ? 'ready' : 'not_downloaded');
-      }
-    });
-  }, []);
+  // Hybrid inference source state
+  const [inferenceSource, setInferenceSource] = useState<InferenceSource>('hybrid');
 
   // Load persisted today's messages from WatermelonDB on mount
   useEffect(() => {
@@ -337,10 +285,9 @@ export default function ChatbotScreen() {
     let accumulated = '';
 
     try {
-      const {reply} = await aiBrain.chat(text, (token: string) => {
-        // Called for each token as Gemma generates it
+      const {reply, source} = await aiBrain.chat(text, (token: string) => {
+        // Called for each streamed token from Firebase AI Logic hybrid inference
         accumulated += token;
-        // Update the streaming bubble in-place
         setMessages(prev =>
           prev.map(m =>
             m.id === streamingId ? {...m, text: accumulated} : m,
@@ -349,6 +296,7 @@ export default function ChatbotScreen() {
         scrollToBottom();
       });
 
+      setInferenceSource(source);
       // Finalise: replace streaming bubble with cleaned full reply
       setIsTyping(false);
       isSendingRef.current = false;
@@ -366,12 +314,7 @@ export default function ChatbotScreen() {
       const errorDetail = err?.message || 'Unknown error';
       console.error('[ChatbotScreen] AI error:', errorDetail, err);
 
-      let displayError: string;
-      if (errorDetail.includes('Model not loaded')) {
-        displayError = 'Gemma is not loaded yet. Tap the banner at the top to download and load it.';
-      } else {
-        displayError = `Something went wrong: ${errorDetail}`;
-      }
+      const displayError = `Something went wrong: ${errorDetail}`;
 
       // Replace streaming bubble with error
       setMessages(prev =>
@@ -411,44 +354,6 @@ export default function ChatbotScreen() {
     // Subtle feedback — no Alert needed (matches iOS which just shows copy in context menu)
   }, []);
 
-  const handleDownloadModel = useCallback(() => {
-    Alert.alert(
-      'Download On-Device AI',
-      `Download ${GEMMA_MODEL_CONFIG.name} (~${ModelDownloadService.formatBytes(GEMMA_MODEL_CONFIG.sizeBytes)}) for private, offline AI? Requires Wi-Fi recommended.`,
-      [
-        {text: 'Cancel', style: 'cancel'},
-        {
-          text: 'Download',
-          onPress: async () => {
-            try {
-              setModelStatus('downloading');
-              const path = await modelDownloadService.download();
-              setModelStatus('loading');
-              await aiBrain.loadLocalModel(path);
-              setModelStatus('ready');
-            } catch (e) {
-              setModelStatus('not_downloaded');
-              Alert.alert('Download Failed', 'Could not download the model. Please check your connection.');
-            }
-          },
-        },
-      ],
-    );
-  }, []);
-
-  const handleUnloadModel = useCallback(() => {
-    Alert.alert('Free RAM', 'Unload the on-device model and switch back to cloud AI?', [
-      {text: 'Cancel', style: 'cancel'},
-      {
-        text: 'Unload',
-        onPress: async () => {
-          await aiBrain.unloadLocalModel();
-          setModelStatus('not_downloaded');
-        },
-      },
-    ]);
-  }, []);
-
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       {/* Nav bar */}
@@ -456,7 +361,11 @@ export default function ChatbotScreen() {
         <View>
           <Text style={styles.navTitle}>AssistHer</Text>
           <Text style={styles.navSubtitle}>
-            {modelStatus === 'ready' ? 'PCOS Coach • On-device 🟢' : 'PCOS Coach • Online'}
+            {inferenceSource === 'on_device'
+              ? 'PCOS Coach • On-device'
+              : inferenceSource === 'in_cloud'
+              ? 'PCOS Coach • Cloud'
+              : 'PCOS Coach • Hybrid AI'}
           </Text>
         </View>
         <TouchableOpacity onPress={handleClearChat} style={styles.clearBtn}>
@@ -464,13 +373,8 @@ export default function ChatbotScreen() {
         </TouchableOpacity>
       </View>
 
-      {/* Model status banner */}
-      <ModelBanner
-        status={modelStatus}
-        progress={downloadProgress}
-        onDownload={handleDownloadModel}
-        onUnload={handleUnloadModel}
-      />
+      {/* Hybrid AI status banner */}
+      <HybridStatusBanner source={inferenceSource} />
 
       <KeyboardAvoidingView
         style={styles.flex}

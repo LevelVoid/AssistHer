@@ -27,22 +27,11 @@ import {
   syncSleepData,
 } from './src/services/health/HealthConnectService';
 
-// ── Groq API key ────────────────────────────────────────────────────────────
-// Stored in src/config/env.ts (git-ignored) — mirrors Secrets.xcconfig in iOS.
-// If the file doesn't exist yet, AIBrain gracefully falls back or errors.
-let GROQ_API_KEY = '';
-try {
-  // eslint-disable-next-line @typescript-eslint/no-var-requires
-  GROQ_API_KEY = require('./src/config/env').GROQ_API_KEY ?? '';
-} catch {
-  console.warn('[App] env.ts not found — Groq cloud fallback will fail. Create src/config/env.ts');
-}
-
 export default function App(): React.JSX.Element {
 
   useEffect(() => {
-    // Initialise AIBrain with cloud API key (local model slot is empty until Phase 3)
-    initAIBrain(GROQ_API_KEY);
+    // Initialise AIBrain (Firebase AI Logic Hybrid Inference: Gemini Nano + Gemini 3.5 Flash)
+    initAIBrain();
 
     // Init Health Connect and sync today's data
     // Mirrors -[HealthKitManager requestAuthorisation] in AppDelegate

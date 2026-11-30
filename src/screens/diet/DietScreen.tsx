@@ -7,7 +7,7 @@
  *   Section 2 → Today's Meals / empty state (MealLogsCollectionViewCell)
  *
  * Data: WatermelonDB via FoodLogStore + UserStore (GoalEngine)
- * AI:   aiBrain.getMealRecommendations() → CloudModelEngine → Groq
+ * AI:   aiBrain.getMealRecommendations() → Firebase AI Logic Hybrid Inference
  */
 
 import React, {useEffect, useState, useCallback, useRef} from 'react';
@@ -24,7 +24,7 @@ import {getTodayFoodLogs, logFood, deleteFood} from '../../models/stores/FoodLog
 import {getUser} from '../../models/stores/UserStore';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 import {foodListDataStore, FoodItem} from '../../models/stores/FoodListDataStore';
-import type {MealRecommendationOutput, FoodCard} from '../../services/ai/CloudModelEngine';
+import type {MealRecommendationOutput, FoodCard} from '../../services/ai/FirebaseAIHybridEngine';
 import { Plus, Utensils, PartyPopper } from 'lucide-react-native';
 
 // ── GoalEngine (mirrors GoalEngine.generateGoals in TS) ──────────────────
