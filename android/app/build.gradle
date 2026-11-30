@@ -123,11 +123,15 @@ dependencies {
 
     implementation project(':react-native-webview')
 
-    // Firebase AI Logic (Hybrid Inference: Gemini Nano on-device + Gemini cloud fallback)
-    implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
+    // Firebase BoM 35.2.0 — AI Logic (Gemini Nano 4 Hybrid), App Check, Remote Config, Auth, Firestore
+    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-ai")
-    implementation("com.google.firebase:firebase-ai-ondevice:16.0.0-beta03")
+    implementation("com.google.firebase:firebase-ai-ondevice:16.0.0-beta08")
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.google.firebase:firebase-appcheck-debug")
+    implementation("com.google.firebase:firebase-config")
+    implementation("com.google.firebase:firebase-auth")
+    implementation("com.google.firebase:firebase-firestore")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.9.0")
 }
