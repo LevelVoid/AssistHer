@@ -16,6 +16,7 @@ import com.google.firebase.ai.OnDeviceConfig
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
 import com.google.firebase.ai.type.PublicPreviewAPI
+import com.google.firebase.ai.type.ResponseStoppedException
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CoroutineScope
@@ -151,6 +152,8 @@ class FirebaseAIHybridModule(
     promise: Promise
   ) {
     scope.launch {
+      val fullText = StringBuilder()
+      var source = "hybrid"
       try {
         val inferenceMode = parseInferenceMode(mode)
         val model = buildModel(
@@ -160,8 +163,6 @@ class FirebaseAIHybridModule(
           maxOutputTokens = maxOutputTokens,
           jsonOutput = false
         )
-        val fullText = StringBuilder()
-        var source = "hybrid"
 
         model.generateContentStream(userPrompt).collect { chunk ->
           source = chunk.inferenceSource.toString().lowercase()
@@ -173,6 +174,14 @@ class FirebaseAIHybridModule(
         }
 
         promise.resolve(buildResultMap(fullText.toString(), source))
+      } catch (e: ResponseStoppedException) {
+        if (fullText.isNotEmpty()) {
+          Log.w(TAG, "Stream stopped early (${e.localizedMessage}), returning partial text")
+          promise.resolve(buildResultMap(fullText.toString(), source))
+        } else {
+          Log.e(TAG, "generateTextStream stopped with empty output", e)
+          promise.reject("FIREBASE_AI_STREAM_ERROR", e.localizedMessage ?: "Hybrid streaming stopped", e)
+        }
       } catch (e: Exception) {
         Log.e(TAG, "generateTextStream failed", e)
         promise.reject("FIREBASE_AI_STREAM_ERROR", e.localizedMessage ?: "Hybrid streaming failed", e)

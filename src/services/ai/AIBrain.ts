@@ -129,12 +129,12 @@ User: ${text}`;
       ? await this.hybridEngine.generateTextStream(systemPrompt, userPrompt, onToken, {
           mode: 'prefer_on_device',
           temperature: 0.7,
-          maxOutputTokens: 512,
+          maxOutputTokens: 2048,
         })
       : await this.hybridEngine.generateText(systemPrompt, userPrompt, {
           mode: 'prefer_on_device',
           temperature: 0.7,
-          maxOutputTokens: 512,
+          maxOutputTokens: 2048,
         });
 
     const reply = result.text.trim();
@@ -164,7 +164,7 @@ User: ${text}`;
     const result = await this.hybridEngine.generateJSON(systemPrompt, context, {
       mode: 'prefer_on_device',
       temperature: 0.5,
-      maxOutputTokens: 768,
+      maxOutputTokens: 2048,
     });
     this._lastInferenceSource = result.inferenceSource;
     return {
@@ -181,7 +181,7 @@ User: ${text}`;
     const result = await this.hybridEngine.generateJSON(GOALS_INSTRUCTIONS, context, {
       mode: 'prefer_on_device',
       temperature: 0.5,
-      maxOutputTokens: 512,
+      maxOutputTokens: 2048,
     });
     this._lastInferenceSource = result.inferenceSource;
     return {
@@ -198,7 +198,7 @@ User: ${text}`;
     const result = await this.hybridEngine.generateText(SLEEP_INSIGHT_PROMPT, userPrompt, {
       mode: 'prefer_on_device',
       temperature: 0.6,
-      maxOutputTokens: 256,
+      maxOutputTokens: 1024,
     });
     this._lastInferenceSource = result.inferenceSource;
     return {insight: result.text.trim(), source: result.inferenceSource};
@@ -215,7 +215,7 @@ User: ${text}`;
       {
         mode: 'prefer_on_device',
         temperature: 0.3,
-        maxOutputTokens: 384,
+        maxOutputTokens: 1024,
       },
     );
     this._lastInferenceSource = result.inferenceSource;

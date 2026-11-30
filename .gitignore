@@ -79,3 +79,4 @@ src/config/env.ts
 android/app/src/main/assets/models/
 .agents
 CLAUDE.md
+.claude
