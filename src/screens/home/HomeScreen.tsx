@@ -979,9 +979,9 @@ export default function HomeScreen() {
         pGoal = Math.round(g.diet.startingProteinGrams / 5) * 5;
         cGoal = Math.round(g.diet.startingCarbsGrams / 5) * 5;
         fGoal = Math.round(g.diet.startingFatsGrams / 5) * 5;
-        minGoal = Math.round(g.workout.dailyDurationMinutes || 20);
-        kcalGoal = Math.round(g.workout.dailyCaloriesBurned || 90);
-        stepsGoal = Math.round(g.workout.dailySteps || 4200);
+        minGoal = Math.round(g.workout.startingMinutesPerDay || 20);
+        kcalGoal = Math.round(g.workout.caloriesBurnedPerDay || 90);
+        stepsGoal = Math.round(g.workout.startingStepsPerDay || 4200);
       }
 
       const mealTotals = todayMeals.reduce(
