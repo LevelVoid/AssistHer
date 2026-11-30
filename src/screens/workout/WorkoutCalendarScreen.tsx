@@ -70,7 +70,7 @@ export default function WorkoutCalendarScreen() {
       await Promise.all(
         contexts.map(async ctx => {
           aMap[ctx.date] = {
-            steps: Math.round(ctx.stepsCount || 0),
+            steps: Math.round(ctx.steps || 0),
             cals: Math.round(ctx.caloriesBurned || 0),
           };
           const logs = await wkCol.query(Q.where('daily_context_id', ctx.id)).fetch();

@@ -77,10 +77,10 @@ export default function DietCalendarScreen() {
           if (logs.length > 0) {
             map[ctx.date] = logs.map(l => ({
               name: l.name,
-              calories: Math.round(l.customCalories || 0),
-              protein: Math.round(l.proteinContent || 0),
-              carbs: Math.round(l.carbsContent || 0),
-              fats: Math.round(l.fatsContent || 0),
+              calories: Math.round(l.calories || 0),
+              protein: Math.round(l.proteinG || 0),
+              carbs: Math.round(l.carbsG || 0),
+              fats: Math.round(l.fatsG || 0),
             }));
           }
         }),

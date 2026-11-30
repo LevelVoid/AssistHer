@@ -68,10 +68,10 @@ export default function NutritionChartScreen() {
           const logs = await foodCol.query(Q.where('daily_context_id', ctx.id)).fetch();
           const t = logs.reduce(
             (acc, l) => ({
-              cal: acc.cal + (l.customCalories || 0),
-              p: acc.p + (l.proteinContent || 0),
-              c: acc.c + (l.carbsContent || 0),
-              f: acc.f + (l.fatsContent || 0),
+              cal: acc.cal + (l.calories || 0),
+              p: acc.p + (l.proteinG || 0),
+              c: acc.c + (l.carbsG || 0),
+              f: acc.f + (l.fatsG || 0),
             }),
             {cal: 0, p: 0, c: 0, f: 0},
           );
