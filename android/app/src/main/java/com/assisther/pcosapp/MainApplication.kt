@@ -1,6 +1,7 @@
 package com.assisther.pcosapp
 
 import android.app.Application
+import com.assisther.pcosapp.ai.FirebaseAIHybridPackage
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -21,6 +22,7 @@ class MainApplication : Application(), ReactApplication {
         PackageList(this).packages.apply {
           // Packages that cannot be autolinked yet can be added manually here, for example:
           add(com.reactnativecommunity.webview.RNCWebViewPackage())
+          add(FirebaseAIHybridPackage())
         },
     )
   }
