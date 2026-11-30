@@ -14,7 +14,7 @@ export interface FirebaseAuthUser {
 
 interface NativeFirebasePlatform {
   getCurrentUser(): Promise<FirebaseAuthUser | null>;
-  signInOrCreateWithEmail(email: string, password: string): Promise<FirebaseAuthUser>;
+  signInWithGoogle(): Promise<FirebaseAuthUser>;
   signInAnonymously(): Promise<FirebaseAuthUser>;
   signOut(): Promise<boolean>;
   saveBackup(backupJson: string): Promise<{ok: boolean; timestampMs: number}>;
@@ -33,9 +33,9 @@ export const firebasePlatform = {
     return NativePlatform.getCurrentUser();
   },
 
-  async signInOrCreateWithEmail(email: string, password: string): Promise<FirebaseAuthUser> {
+  async signInWithGoogle(): Promise<FirebaseAuthUser> {
     if (!NativePlatform) throw new Error('FirebasePlatform native module unavailable');
-    return NativePlatform.signInOrCreateWithEmail(email, password);
+    return NativePlatform.signInWithGoogle();
   },
 
   async signInAnonymously(): Promise<FirebaseAuthUser> {

@@ -1,16 +1,19 @@
 package com.assisther.pcosapp.ai
 
 import android.util.Log
+import androidx.credentials.CredentialManager
+import androidx.credentials.GetCredentialRequest
 import com.facebook.react.bridge.Arguments
 import com.facebook.react.bridge.Promise
 import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
-import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.SetOptions
@@ -21,9 +24,10 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 class FirebasePlatformModule(
-  reactContext: ReactApplicationContext
+  private val reactContext: ReactApplicationContext
 ) : ReactContextBaseJavaModule(reactContext) {
 
   companion object {
@@ -62,34 +66,53 @@ class FirebasePlatformModule(
   }
 
   /**
-   * Signs in with email + password, or automatically creates the account if it does not exist yet
-   * (matching the iOS onboarding flow: "We'll sign you in or create your account automatically.").
+   * Native Android Google Sign-In via Credential Manager + Firebase Auth
+   * (mirrors iOS AuthManager.signInWithGoogle).
+   * Reads `default_web_client_id` generated from android/app/google-services.json.
    */
   @ReactMethod
-  fun signInOrCreateWithEmail(email: String, password: String, promise: Promise) {
+  fun signInWithGoogle(promise: Promise) {
     scope.launch {
       try {
-        val result = try {
-          auth.signInWithEmailAndPassword(email.trim(), password).await()
-        } catch (signInErr: Exception) {
-          if (signInErr is FirebaseAuthInvalidUserException ||
-              signInErr is FirebaseAuthInvalidCredentialsException
-          ) {
-            try {
-              auth.createUserWithEmailAndPassword(email.trim(), password).await()
-            } catch (createErr: Exception) {
-              // If account already exists with a different password, surface the original sign-in error
-              throw signInErr
-            }
-          } else {
-            throw signInErr
-          }
+        val activity = reactContext.currentActivity
+          ?: throw IllegalStateException("No active Activity available for Google Sign-In")
+
+        val resId = reactContext.resources.getIdentifier(
+          "default_web_client_id",
+          "string",
+          reactContext.packageName
+        )
+        if (resId == 0) {
+          throw IllegalStateException(
+            "Google Sign-In not yet configured in google-services.json. Enable Google in Firebase Console → Authentication → Sign-in method, add your SHA-1 fingerprint, and re-download google-services.json."
+          )
         }
-        val user = result.user ?: throw IllegalStateException("Authentication succeeded without user")
+        val webClientId = reactContext.getString(resId)
+
+        val googleIdOption = GetGoogleIdOption.Builder()
+          .setFilterByAuthorizedAccounts(false)
+          .setServerClientId(webClientId)
+          .setAutoSelectEnabled(false)
+          .build()
+
+        val request = GetCredentialRequest.Builder()
+          .addCredentialOption(googleIdOption)
+          .build()
+
+        val credentialManager = CredentialManager.create(activity)
+        val credentialResponse = withContext(Dispatchers.Main) {
+          credentialManager.getCredential(activity, request)
+        }
+
+        val googleIdTokenCredential = GoogleIdTokenCredential.createFrom(credentialResponse.credential.data)
+        val firebaseCred = GoogleAuthProvider.getCredential(googleIdTokenCredential.idToken, null)
+        val authResult = auth.signInWithCredential(firebaseCred).await()
+        val user = authResult.user ?: throw IllegalStateException("Google Sign-In returned no user")
+
         promise.resolve(userToMap(user))
       } catch (e: Exception) {
-        Log.e(TAG, "signInOrCreateWithEmail failed", e)
-        promise.reject("AUTH_ERROR", e.localizedMessage ?: "Authentication failed", e)
+        Log.e(TAG, "signInWithGoogle failed", e)
+        promise.reject("GOOGLE_AUTH_ERROR", e.localizedMessage ?: "Google Sign-In failed", e)
       }
     }
   }
