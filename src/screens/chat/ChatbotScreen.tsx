@@ -394,7 +394,7 @@ export default function ChatbotScreen() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.root} edges={['top']}>
+    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
       {/* Nav bar */}
       <View style={styles.navBar}>
         <View>
@@ -417,8 +417,8 @@ export default function ChatbotScreen() {
 
       <KeyboardAvoidingView
         style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-        keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 24}>
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        keyboardVerticalOffset={0}>
 
         {/* Message list */}
         <FlatList
@@ -450,8 +450,10 @@ export default function ChatbotScreen() {
           </View>
         )}
 
-        {/* Input bar */}
-        <InputBar onSend={sendMessage} disabled={isTyping} />
+        {/* Input bar with steady bottom breathing room */}
+        <View style={{paddingBottom: 10, backgroundColor: Colors.white}}>
+          <InputBar onSend={sendMessage} disabled={isTyping} />
+        </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
   );
