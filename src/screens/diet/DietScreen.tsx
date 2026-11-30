@@ -17,6 +17,7 @@ import {
   Platform, RefreshControl, Pressable,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import {Colors, Typography, Spacing} from '../../theme';
 import {MacroRing} from './MacroRing';
 import {aiBrain} from '../../services/ai/AIBrain';
@@ -25,7 +26,7 @@ import {getUser} from '../../models/stores/UserStore';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 import {foodListDataStore, FoodItem} from '../../models/stores/FoodListDataStore';
 import type {MealRecommendationOutput, FoodCard} from '../../services/ai/FirebaseAIHybridEngine';
-import { Plus, Utensils, PartyPopper } from 'lucide-react-native';
+import { Plus, Utensils, PartyPopper, Sparkles } from 'lucide-react-native';
 
 // ── GoalEngine (mirrors GoalEngine.generateGoals in TS) ──────────────────
 // These defaults are used when no user profile exists yet.
@@ -244,6 +245,7 @@ const am = StyleSheet.create({
 
 // ── Main DietScreen ───────────────────────────────────────────────────────
 export default function DietScreen() {
+  const navigation = useNavigation<any>();
   const [meals, setMeals] = useState<any[]>([]);
   const [goals, setGoals] = useState(DEFAULT_GOALS);
   const [mealOutput, setMealOutput] = useState<MealRecommendationOutput | null>(null);
@@ -306,6 +308,12 @@ export default function DietScreen() {
     });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData]),
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -370,6 +378,20 @@ export default function DietScreen() {
           carbs={Math.round(totals.carbs)}        goalCarbs={goals.carbs}
           fats={Math.round(totals.fats)}          goalFats={goals.fats}
         />
+
+        {/* Quick AI Describe Meal CTA */}
+        <TouchableOpacity
+          style={styles.describeBtn}
+          activeOpacity={0.85}
+          onPress={() => navigation.navigate('DescribeFood')}>
+          <View style={styles.describeIcon}>
+            <Sparkles color={Colors.primary} size={18} />
+          </View>
+          <View style={{flex: 1}}>
+            <Text style={styles.describeTitle}>Describe a Meal with AI</Text>
+            <Text style={styles.describeSub}>Type what you ate to estimate calories & macros</Text>
+          </View>
+        </TouchableOpacity>
 
         {/* Section 1: AI Suggestions */}
         <Text style={styles.sectionHeader}>Suggestions For Today</Text>
@@ -437,6 +459,27 @@ const styles = StyleSheet.create({
     ...Typography.title3, color: Colors.textPrimary,
     marginBottom: Spacing.sm, marginTop: Spacing.xs,
   },
+  describeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderRadius: 16,
+    padding: Spacing.md,
+    marginBottom: Spacing.md,
+    gap: 12,
+    borderWidth: 1,
+    borderColor: '#f5d0de',
+  },
+  describeIcon: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: '#fee6f3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  describeTitle: {...Typography.callout, fontWeight: '700', color: Colors.textPrimary},
+  describeSub: {...Typography.caption1, color: Colors.textSecondary, marginTop: 2},
   sectionCard: {
     backgroundColor: Colors.cardBackground, borderRadius: 20, padding: Spacing.lg,
     marginBottom: Spacing.lg,

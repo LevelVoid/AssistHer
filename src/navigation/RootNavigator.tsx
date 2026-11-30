@@ -25,6 +25,7 @@ import ProfileScreen from '../screens/profile/ProfileScreen';
 import FullCalendarScreen from '../screens/home/FullCalendarScreen';
 import SleepLoggerScreen from '../screens/home/SleepLoggerScreen';
 import SleepReportScreen from '../screens/home/SleepReportScreen';
+import DescribeFoodScreen from '../screens/diet/DescribeFoodScreen';
 
 // ── Type definitions ──────────────────────────────────────────────────────
 export type RootStackParamList = {
@@ -142,6 +143,11 @@ function DietStackScreen() {
         name="DietMain"
         component={DietScreen}
         options={{headerTitle: 'Diet'}}
+      />
+      <DietStackNav.Screen
+        name="DescribeFood"
+        component={DescribeFoodScreen}
+        options={{headerTitle: 'Describe Meal'}}
       />
     </DietStackNav.Navigator>
   );
