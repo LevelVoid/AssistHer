@@ -6,11 +6,11 @@
  */
 
 import React from 'react';
-import {TouchableOpacity} from 'react-native';
+import {TouchableOpacity, View} from 'react-native';
 import {NavigationContainer} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
-import {SunDim, Utensils, Dumbbell, CircleUserRound} from 'lucide-react-native';
+import {SunDim, Utensils, Dumbbell, CircleUserRound, CalendarDays} from 'lucide-react-native';
 
 import {Colors} from '../theme';
 import {useAppStore} from '../stores/appStore';
@@ -22,6 +22,7 @@ import WorkoutScreen from '../screens/workout/WorkoutScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import ChatbotScreen from '../screens/chat/ChatbotScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import FullCalendarScreen from '../screens/home/FullCalendarScreen';
 
 // ── Type definitions ──────────────────────────────────────────────────────
 export type RootStackParamList = {
@@ -83,13 +84,25 @@ function HomeStackScreen() {
         options={({navigation}) => ({
           headerTitle: '',
           headerRight: () => (
-            <TouchableOpacity
-              onPress={() => navigation.navigate('Profile')}
-              style={{marginRight: 4, padding: 4}}>
-              <CircleUserRound size={26} color={Colors.textPrimary} />
-            </TouchableOpacity>
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('FullCalendar')}
+                style={{padding: 4}}>
+                <CalendarDays size={24} color={Colors.textPrimary} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => navigation.navigate('Profile')}
+                style={{marginRight: 4, padding: 4}}>
+                <CircleUserRound size={26} color={Colors.textPrimary} />
+              </TouchableOpacity>
+            </View>
           ),
         })}
+      />
+      <HomeStack.Screen
+        name="FullCalendar"
+        component={FullCalendarScreen}
+        options={{headerTitle: 'Calendar'}}
       />
       <HomeStack.Screen
         name="Chatbot"

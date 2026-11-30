@@ -586,7 +586,7 @@ function DailyGoalsCard({goals, loading}: {goals: GoalCard[]; loading: boolean})
   );
 }
 
-/** Log Period modal — simplified replacement for LogPeriodCalendarViewController */
+/** Visual Calendar Log Period Modal — port of LogPeriodCalendarViewController */
 function LogPeriodModal({
   visible,
   onClose,
@@ -597,19 +597,41 @@ function LogPeriodModal({
   onSave: (date: Date) => void;
 }) {
   const today = new Date();
-  const [day, setDay] = useState(today.getDate().toString());
-  const [month, setMonth] = useState((today.getMonth() + 1).toString());
-  const [year, setYear] = useState(today.getFullYear().toString());
+  const [viewYear, setViewYear] = useState(today.getFullYear());
+  const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const [selectedDate, setSelectedDate] = useState<Date>(today);
 
-  const isValid = () => {
-    const d = parseInt(day, 10);
-    const m = parseInt(month, 10);
-    const y = parseInt(year, 10);
-    return d >= 1 && d <= 31 && m >= 1 && m <= 12 && y >= 2020;
+  const monthNames = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+  const weekdays = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+
+  const firstWeekday = new Date(viewYear, viewMonth, 1).getDay();
+  const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+  const cells: (number | null)[] = [];
+  for (let i = 0; i < firstWeekday; i++) cells.push(null);
+  for (let d = 1; d <= daysInMonth; d++) cells.push(d);
+
+  const goPrev = () => {
+    if (viewMonth === 0) {
+      setViewMonth(11);
+      setViewYear(y => y - 1);
+    } else {
+      setViewMonth(m => m - 1);
+    }
+  };
+  const goNext = () => {
+    if (viewMonth === 11) {
+      setViewMonth(0);
+      setViewYear(y => y + 1);
+    } else {
+      setViewMonth(m => m + 1);
+    }
   };
 
   return (
-    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet">
+    <Modal visible={visible} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView style={styles.modalRoot}>
         <View style={styles.modalHeader}>
           <TouchableOpacity onPress={onClose}>
@@ -618,52 +640,118 @@ function LogPeriodModal({
           <Text style={styles.modalTitle}>Log Period</Text>
           <TouchableOpacity
             onPress={() => {
-              const date = new Date(`${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`);
-              onSave(date);
+              onSave(selectedDate);
               onClose();
-            }}
-            disabled={!isValid()}>
-            <Text style={[styles.modalDone, !isValid() && {opacity: 0.4}]}>Done</Text>
+            }}>
+            <Text style={styles.modalDone}>Done</Text>
           </TouchableOpacity>
         </View>
 
         <Text style={styles.modalSubtitle}>
-          When did your period start?
+          Tap the day your period started
         </Text>
 
-        <View style={styles.modalDateRow}>
-          <TextInput
-            style={styles.modalDateInput}
-            placeholder="DD"
-            placeholderTextColor={Colors.textTertiary}
-            keyboardType="number-pad"
-            maxLength={2}
-            value={day}
-            onChangeText={setDay}
-          />
-          <TextInput
-            style={styles.modalDateInput}
-            placeholder="MM"
-            placeholderTextColor={Colors.textTertiary}
-            keyboardType="number-pad"
-            maxLength={2}
-            value={month}
-            onChangeText={setMonth}
-          />
-          <TextInput
-            style={[styles.modalDateInput, {flex: 1.5}]}
-            placeholder="YYYY"
-            placeholderTextColor={Colors.textTertiary}
-            keyboardType="number-pad"
-            maxLength={4}
-            value={year}
-            onChangeText={setYear}
-          />
+        {/* Month navigation */}
+        <View style={calSt.navRow}>
+          <TouchableOpacity onPress={goPrev} style={calSt.arrowBtn}>
+            <Text style={calSt.arrowText}>‹</Text>
+          </TouchableOpacity>
+          <Text style={calSt.monthLabel}>
+            {monthNames[viewMonth]} {viewYear}
+          </Text>
+          <TouchableOpacity onPress={goNext} style={calSt.arrowBtn}>
+            <Text style={calSt.arrowText}>›</Text>
+          </TouchableOpacity>
+        </View>
+
+        {/* Weekday header */}
+        <View style={calSt.weekRow}>
+          {weekdays.map((w, i) => (
+            <Text key={i} style={calSt.weekLabel}>{w}</Text>
+          ))}
+        </View>
+
+        {/* Calendar grid */}
+        <View style={calSt.grid}>
+          {cells.map((day, idx) => {
+            if (day === null) return <View key={`e-${idx}`} style={calSt.cell} />;
+            const isSelected =
+              selectedDate.getFullYear() === viewYear &&
+              selectedDate.getMonth() === viewMonth &&
+              selectedDate.getDate() === day;
+            const isToday =
+              today.getFullYear() === viewYear &&
+              today.getMonth() === viewMonth &&
+              today.getDate() === day;
+            return (
+              <TouchableOpacity
+                key={`${viewYear}-${viewMonth}-${day}`}
+                style={calSt.cell}
+                onPress={() => setSelectedDate(new Date(viewYear, viewMonth, day))}>
+                <View
+                  style={[
+                    calSt.dayCircle,
+                    isSelected && calSt.daySelected,
+                    !isSelected && isToday && calSt.dayToday,
+                  ]}>
+                  <Text
+                    style={[
+                      calSt.dayText,
+                      isSelected && calSt.dayTextSelected,
+                      !isSelected && isToday && calSt.dayTextToday,
+                    ]}>
+                    {day}
+                  </Text>
+                </View>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       </SafeAreaView>
     </Modal>
   );
 }
+
+const calSt = StyleSheet.create({
+  navRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: Spacing.md,
+  },
+  arrowBtn: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: Colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  arrowText: {fontSize: 22, color: Colors.primary, fontWeight: '700'},
+  monthLabel: {...Typography.title3, color: Colors.textPrimary},
+  weekRow: {flexDirection: 'row', marginBottom: 8},
+  weekLabel: {
+    width: '14.28%',
+    textAlign: 'center',
+    ...Typography.caption1,
+    color: Colors.textTertiary,
+    fontWeight: '600',
+  },
+  grid: {flexDirection: 'row', flexWrap: 'wrap'},
+  cell: {width: '14.28%', alignItems: 'center', paddingVertical: 6},
+  dayCircle: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  daySelected: {backgroundColor: '#FE7A96'},
+  dayToday: {borderWidth: 2, borderColor: '#FE7A96'},
+  dayText: {fontSize: 15, color: Colors.textPrimary, fontWeight: '500'},
+  dayTextSelected: {color: Colors.white, fontWeight: '700'},
+  dayTextToday: {color: '#FE7A96', fontWeight: '700'},
+});
 
 // ── Main Screen ───────────────────────────────────────────────────────────
 
