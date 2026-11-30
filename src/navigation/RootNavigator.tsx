@@ -28,6 +28,8 @@ import SleepReportScreen from '../screens/home/SleepReportScreen';
 import DescribeFoodScreen from '../screens/diet/DescribeFoodScreen';
 import DietCalendarScreen from '../screens/diet/DietCalendarScreen';
 import NutritionChartScreen from '../screens/diet/NutritionChartScreen';
+import FoodScannerScreen from '../screens/diet/FoodScannerScreen';
+import BarcodeScannerScreen from '../screens/diet/BarcodeScannerScreen';
 
 // ── Type definitions ──────────────────────────────────────────────────────
 export type RootStackParamList = {
@@ -178,6 +180,16 @@ function DietStackScreen() {
         name="NutritionChart"
         component={NutritionChartScreen}
         options={{headerTitle: 'Nutrition Trends'}}
+      />
+      <DietStackNav.Screen
+        name="FoodScanner"
+        component={FoodScannerScreen}
+        options={{headerShown: false, presentation: 'fullScreenModal'}}
+      />
+      <DietStackNav.Screen
+        name="BarcodeScanner"
+        component={BarcodeScannerScreen}
+        options={{headerShown: false, presentation: 'fullScreenModal'}}
       />
     </DietStackNav.Navigator>
   );

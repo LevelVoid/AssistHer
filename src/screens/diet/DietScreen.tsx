@@ -26,7 +26,7 @@ import {getUser} from '../../models/stores/UserStore';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 import {foodListDataStore, FoodItem} from '../../models/stores/FoodListDataStore';
 import type {MealRecommendationOutput, FoodCard} from '../../services/ai/FirebaseAIHybridEngine';
-import { Plus, Utensils, PartyPopper, Sparkles } from 'lucide-react-native';
+import { Plus, Utensils, PartyPopper, Sparkles, Camera, ScanBarcode, Search } from 'lucide-react-native';
 
 // ── GoalEngine (mirrors GoalEngine.generateGoals in TS) ──────────────────
 // These defaults are used when no user profile exists yet.
@@ -251,6 +251,7 @@ export default function DietScreen() {
   const [mealOutput, setMealOutput] = useState<MealRecommendationOutput | null>(null);
   const [mealLoading, setMealLoading] = useState(true);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [showLogMenu, setShowLogMenu] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const lastMealCount = useRef(-1);
 
@@ -383,20 +384,6 @@ export default function DietScreen() {
           />
         </TouchableOpacity>
 
-        {/* Quick AI Describe Meal CTA */}
-        <TouchableOpacity
-          style={styles.describeBtn}
-          activeOpacity={0.85}
-          onPress={() => navigation.navigate('DescribeFood')}>
-          <View style={styles.describeIcon}>
-            <Sparkles color={Colors.primary} size={18} />
-          </View>
-          <View style={{flex: 1}}>
-            <Text style={styles.describeTitle}>Describe a Meal with AI</Text>
-            <Text style={styles.describeSub}>Type what you ate to estimate calories & macros</Text>
-          </View>
-        </TouchableOpacity>
-
         {/* Section 1: AI Suggestions */}
         <Text style={styles.sectionHeader}>Suggestions For Today</Text>
         <View style={styles.sectionCard}>
@@ -441,10 +428,82 @@ export default function DietScreen() {
         </View>
       </ScrollView>
 
-      {/* FAB — mirrors the pink capsule Add button in iOS */}
-      <TouchableOpacity style={styles.fab} onPress={() => setShowAddModal(true)} activeOpacity={0.85}>
+      {/* FAB — mirrors the pink circular Add button in iOS diet.png */}
+      <TouchableOpacity style={styles.fab} onPress={() => setShowLogMenu(true)} activeOpacity={0.85}>
         <Plus color={Colors.white} size={28} />
       </TouchableOpacity>
+
+      {/* iOS-style Add Meal Action Sheet */}
+      <Modal
+        visible={showLogMenu}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowLogMenu(false)}>
+        <Pressable style={styles.menuBackdrop} onPress={() => setShowLogMenu(false)}>
+          <View style={styles.menuSheet}>
+            <Text style={styles.menuTitle}>Log a Meal</Text>
+            <TouchableOpacity
+              style={styles.menuRow}
+              onPress={() => {
+                setShowLogMenu(false);
+                setShowAddModal(true);
+              }}>
+              <View style={styles.menuIconWrap}>
+                <Search color={Colors.primary} size={18} />
+              </View>
+              <View style={{flex: 1}}>
+                <Text style={styles.menuRowTitle}>Search Food Catalog</Text>
+                <Text style={styles.menuRowSub}>Pick from curated Indian & PCOS foods</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.menuRow}
+              onPress={() => {
+                setShowLogMenu(false);
+                navigation.navigate('DescribeFood');
+              }}>
+              <View style={styles.menuIconWrap}>
+                <Sparkles color={Colors.primary} size={18} />
+              </View>
+              <View style={{flex: 1}}>
+                <Text style={styles.menuRowTitle}>Describe Meal (AI)</Text>
+                <Text style={styles.menuRowSub}>Type what you ate for instant macro estimate</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.menuRow}
+              onPress={() => {
+                setShowLogMenu(false);
+                navigation.navigate('FoodScanner');
+              }}>
+              <View style={styles.menuIconWrap}>
+                <Camera color={Colors.primary} size={18} />
+              </View>
+              <View style={{flex: 1}}>
+                <Text style={styles.menuRowTitle}>Scan Food Photo (AI)</Text>
+                <Text style={styles.menuRowSub}>Snap your plate with Gemini Vision</Text>
+              </View>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={[styles.menuRow, {borderBottomWidth: 0}]}
+              onPress={() => {
+                setShowLogMenu(false);
+                navigation.navigate('BarcodeScanner');
+              }}>
+              <View style={styles.menuIconWrap}>
+                <ScanBarcode color={Colors.primary} size={18} />
+              </View>
+              <View style={{flex: 1}}>
+                <Text style={styles.menuRowTitle}>Scan Barcode</Text>
+                <Text style={styles.menuRowSub}>Scan packaged food nutrition label</Text>
+              </View>
+            </TouchableOpacity>
+          </View>
+        </Pressable>
+      </Modal>
 
       <AddMealModal
         visible={showAddModal}
@@ -484,6 +543,41 @@ const styles = StyleSheet.create({
   },
   describeTitle: {...Typography.callout, fontWeight: '700', color: Colors.textPrimary},
   describeSub: {...Typography.caption1, color: Colors.textSecondary, marginTop: 2},
+  menuBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'flex-end',
+    padding: Spacing.md,
+  },
+  menuSheet: {
+    backgroundColor: Colors.white,
+    borderRadius: 24,
+    padding: Spacing.lg,
+    marginBottom: 12,
+  },
+  menuTitle: {
+    ...Typography.title3,
+    color: Colors.textPrimary,
+    marginBottom: Spacing.md,
+  },
+  menuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.divider,
+  },
+  menuIconWrap: {
+    width: 40,
+    height: 40,
+    borderRadius: 14,
+    backgroundColor: '#fee6f3',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  menuRowTitle: {...Typography.callout, fontWeight: '700', color: Colors.textPrimary},
+  menuRowSub: {...Typography.caption1, color: Colors.textSecondary, marginTop: 2},
   sectionCard: {
     backgroundColor: Colors.cardBackground, borderRadius: 20, padding: Spacing.lg,
     marginBottom: Spacing.lg,
