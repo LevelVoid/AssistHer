@@ -23,6 +23,8 @@ import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import ChatbotScreen from '../screens/chat/ChatbotScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
 import FullCalendarScreen from '../screens/home/FullCalendarScreen';
+import SleepLoggerScreen from '../screens/home/SleepLoggerScreen';
+import SleepReportScreen from '../screens/home/SleepReportScreen';
 
 // ── Type definitions ──────────────────────────────────────────────────────
 export type RootStackParamList = {
@@ -103,6 +105,16 @@ function HomeStackScreen() {
         name="FullCalendar"
         component={FullCalendarScreen}
         options={{headerTitle: 'Calendar'}}
+      />
+      <HomeStack.Screen
+        name="SleepLogger"
+        component={SleepLoggerScreen}
+        options={{headerShown: false, presentation: 'modal'}}
+      />
+      <HomeStack.Screen
+        name="SleepReport"
+        component={SleepReportScreen}
+        options={{headerShown: false}}
       />
       <HomeStack.Screen
         name="Chatbot"

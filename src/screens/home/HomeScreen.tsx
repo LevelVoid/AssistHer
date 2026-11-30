@@ -26,7 +26,7 @@ import {
   RefreshControl,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import {useNavigation} from '@react-navigation/native';
+import {useNavigation, useFocusEffect} from '@react-navigation/native';
 import {Colors, Typography, Spacing} from '../../theme';
 import {getCurrentCyclePhase, startPeriod, getPhaseName, getPhaseQuote, getRecentCompletedCycles} from '../../models/stores/CycleDataStore';
 import {getOrCreateTodayContext, getLastNDaysContexts} from '../../models/stores/DailyContextStore';
@@ -863,6 +863,12 @@ export default function HomeScreen() {
     loadData();
     loadGoals(false);
   }, [loadData, loadGoals]);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData]),
+  );
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
