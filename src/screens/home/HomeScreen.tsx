@@ -826,6 +826,9 @@ function LogPeriodModal({
             <View style={calSt.grid}>
               {cells.map((day, idx) => {
                 if (day === null) return <View key={`e-${idx}`} style={calSt.cell} />;
+                const cellDate = new Date(viewYear, viewMonth, day);
+                const todayMidnight = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+                const isFuture = cellDate.getTime() > todayMidnight.getTime();
                 const isSelected =
                   selectedDate.getFullYear() === viewYear &&
                   selectedDate.getMonth() === viewMonth &&
@@ -838,7 +841,8 @@ function LogPeriodModal({
                   <TouchableOpacity
                     key={`${viewYear}-${viewMonth}-${day}`}
                     style={calSt.cell}
-                    onPress={() => setSelectedDate(new Date(viewYear, viewMonth, day))}>
+                    disabled={isFuture}
+                    onPress={() => setSelectedDate(cellDate)}>
                     <View
                       style={[
                         calSt.dayCircle,
@@ -848,6 +852,7 @@ function LogPeriodModal({
                       <Text
                         style={[
                           calSt.dayText,
+                          isFuture && {color: Colors.textTertiary, opacity: 0.45},
                           isSelected && calSt.dayTextSelected,
                           !isSelected && isToday && calSt.dayTextToday,
                         ]}>
