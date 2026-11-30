@@ -13,13 +13,21 @@
 import React, {useEffect, useState, useCallback} from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
-  TextInput, Alert, Modal, Pressable, RefreshControl,
+  TextInput, Alert, Modal, Pressable, RefreshControl, ActivityIndicator,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
-import {Bell} from 'lucide-react-native';
+import {Bell, CloudUpload, CloudDownload, LogOut} from 'lucide-react-native';
 import {Colors, Typography, Spacing} from '../../theme';
 import {getUser, updateUser} from '../../models/stores/UserStore';
+import {useAppStore} from '../../stores/appStore';
+import {firebasePlatform} from '../../services/firebase/FirebasePlatformService';
+import {
+  backupToFirestore,
+  restoreFromFirestore,
+  getLastBackupTimestamp,
+} from '../../services/firebase/FirestoreBackupService';
+import {FirebaseAIHybridEngine} from '../../services/ai/FirebaseAIHybridEngine';
 
 // ── Option picker modal ───────────────────────────────────────────────────
 function PickerModal({
@@ -170,12 +178,67 @@ const DB_TO_PHENOTYPE: Record<string, string> = Object.fromEntries(Object.entrie
 // ── Main Screen ───────────────────────────────────────────────────────────
 export default function ProfileScreen() {
   const navigation = useNavigation<any>();
+  const firebaseUser = useAppStore(s => s.firebaseUser);
+  const setFirebaseUser = useAppStore(s => s.setFirebaseUser);
   const [user, setUser] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [picker, setPicker] = useState<{field: string; options: string[]} | null>(null);
   const [heightUnit, setHeightUnit] = useState<'cm' | 'in'>('cm');
   const [weightUnit, setWeightUnit] = useState<'kg' | 'lbs'>('kg');
+  const [backingUp, setBackingUp] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [lastBackupMs, setLastBackupMs] = useState<number | null>(getLastBackupTimestamp());
+  const [remoteModel, setRemoteModel] = useState<string>('gemini-3.5-flash');
+
+  useEffect(() => {
+    new FirebaseAIHybridEngine()
+      .getRemoteAIConfig()
+      .then(cfg => setRemoteModel(cfg.cloudModel))
+      .catch(() => {});
+  }, []);
+
+  const handleBackup = async () => {
+    if (backingUp) return;
+    setBackingUp(true);
+    try {
+      const res = await backupToFirestore();
+      setLastBackupMs(res.timestampMs);
+      Alert.alert('Backup Complete', res.summary);
+    } catch (e: any) {
+      Alert.alert('Backup Failed', e?.message || 'Could not back up to Cloud Firestore.');
+    } finally {
+      setBackingUp(false);
+    }
+  };
+
+  const handleRestore = async () => {
+    if (restoring) return;
+    setRestoring(true);
+    try {
+      const res = await restoreFromFirestore();
+      await load();
+      Alert.alert(res.restored ? 'Restore Complete' : 'No Backup', res.summary);
+    } catch (e: any) {
+      Alert.alert('Restore Failed', e?.message || 'Could not restore from Cloud Firestore.');
+    } finally {
+      setRestoring(false);
+    }
+  };
+
+  const handleSignOut = () => {
+    Alert.alert('Sign Out', 'Sign out of your AssistHer Firebase account?', [
+      {text: 'Cancel', style: 'cancel'},
+      {
+        text: 'Sign Out',
+        style: 'destructive',
+        onPress: async () => {
+          await firebasePlatform.signOut();
+          setFirebaseUser(null);
+        },
+      },
+    ]);
+  };
 
   const load = useCallback(async () => {
     const u = await getUser().catch(() => null);
@@ -351,20 +414,59 @@ export default function ProfileScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* About */}
-        <SectionHeader title="About" />
+        {/* Cloud Backup (Firestore — mirrors iOS ProfileTableViewController) */}
+        <SectionHeader title="Cloud Backup (Firestore)" />
         <View style={styles.card}>
-          <InfoRow label="App Version" value="1.0.0 (Android)" />
+          <TouchableOpacity style={ir.row} onPress={handleBackup} disabled={backingUp}>
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+              <View style={{width: 30, height: 30, borderRadius: 8, backgroundColor: '#E8F5E9', alignItems: 'center', justifyContent: 'center'}}>
+                <CloudUpload color="#2E7D32" size={16} />
+              </View>
+              <View>
+                <Text style={ir.label}>Back Up Now</Text>
+                {lastBackupMs ? (
+                  <Text style={{fontSize: 12, color: Colors.textTertiary}}>
+                    Last: {new Date(lastBackupMs).toLocaleString('en-IN', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}
+                  </Text>
+                ) : null}
+              </View>
+            </View>
+            {backingUp ? <ActivityIndicator size="small" color={Colors.primary} /> : <Text style={ir.chevron}>›</Text>}
+          </TouchableOpacity>
+
+          <TouchableOpacity style={[ir.row, {borderBottomWidth: 0}]} onPress={handleRestore} disabled={restoring}>
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+              <View style={{width: 30, height: 30, borderRadius: 8, backgroundColor: '#E3F2FD', alignItems: 'center', justifyContent: 'center'}}>
+                <CloudDownload color="#1565C0" size={16} />
+              </View>
+              <Text style={ir.label}>Restore Backup</Text>
+            </View>
+            {restoring ? <ActivityIndicator size="small" color={Colors.primary} /> : <Text style={ir.chevron}>›</Text>}
+          </TouchableOpacity>
+        </View>
+
+        {/* Account & Firebase */}
+        <SectionHeader title="Account & Firebase" />
+        <View style={styles.card}>
+          <InfoRow
+            label="Signed In"
+            value={firebaseUser?.isAnonymous ? 'Guest (Anonymous)' : firebaseUser?.email || 'Not signed in'}
+          />
           <InfoRow label="AI Engine" value="Firebase AI Logic (Hybrid)" />
-          <InfoRow label="Database" value="WatermelonDB (SQLite)" />
-          <View style={[ir.row, {borderBottomWidth: 0}]}>
-            <Text style={ir.label}>Data Storage</Text>
-            <Text style={[ir.value, {color: Colors.primary}]}>On-device only 🔒</Text>
-          </View>
+          <InfoRow label="Remote Config" value={remoteModel} />
+          <TouchableOpacity style={[ir.row, {borderBottomWidth: 0}]} onPress={handleSignOut}>
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+              <View style={{width: 30, height: 30, borderRadius: 8, backgroundColor: '#FFEBEE', alignItems: 'center', justifyContent: 'center'}}>
+                <LogOut color="#C62828" size={16} />
+              </View>
+              <Text style={[ir.label, {color: '#C62828', fontWeight: '600'}]}>Sign Out</Text>
+            </View>
+            <Text style={ir.chevron}>›</Text>
+          </TouchableOpacity>
         </View>
 
         <Text style={styles.footer}>
-          All your health data is stored locally on your device.{'\n'}Nothing is sent to the cloud.
+          Powered by Firebase AI Logic (Gemini Nano 4 Hybrid), App Check, Remote Config, Auth &amp; Cloud Firestore.
         </Text>
       </ScrollView>
 

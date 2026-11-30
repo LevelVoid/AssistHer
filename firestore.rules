@@ -1,0 +1,125 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — AssistHer Android PCOS App
+// ===============================================================
+//
+// This security rules file assumes the following data structure:
+//
+// Collection: /users/{uid}/backups
+// Document ID: {backupId} (currently 'latest'; length 1..64)
+// Parent Document: /users/{uid} is NOT required to exist (backups are
+//   stored directly under the user-scoped subcollection).
+// Auth: Firebase Auth (email/password or anonymous; request.auth.uid == uid).
+// Privacy: Contains sensitive personal health records & PII (profile,
+//   cycle history, daily contexts). Strictly owner-only access.
+//
+// Fields (all required; no extraneous fields permitted):
+//   - payload: string (required, 1..900000 UTF-8 bytes)
+//       JSON-serialized backup of local WatermelonDB health records.
+//   - schemaVersion: int (required, 1..10, non-decreasing on update)
+//       Backup payload schema version (currently 1).
+//   - updatedAt: timestamp (required, must equal request.time)
+//       Server-assigned timestamp via FieldValue.serverTimestamp().
+//   - platform: string (required, enum: 'android' | 'ios' | 'web')
+//       Client platform that produced the backup.
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the caller is authenticated (includes anonymous Firebase Auth users)
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated caller owns the user-scoped path
+    function isOwner(uid) {
+      return isAuthenticated() && request.auth.uid == uid;
+    }
+
+    // Validate that all required fields are present on the resulting document
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that no extraneous or undefined fields are present
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate string length (character count and UTF-8 byte length)
+    function isValidUtf8String(value, minBytes, maxBytes) {
+      return value is string &&
+        value.size() >= minBytes &&
+        value.size() <= maxBytes &&
+        value.toUtf8().size() >= minBytes &&
+        value.toUtf8().size() <= maxBytes;
+    }
+
+    // Validate document ID format and bounds
+    function isValidBackupId(backupId) {
+      return backupId is string &&
+        backupId.size() >= 1 &&
+        backupId.size() <= 64 &&
+        backupId.matches('^[a-zA-Z0-9_-]+$');
+    }
+
+    // ===============================================================
+    // Domain Validators (MUST be called on BOTH create and update)
+    // ===============================================================
+
+    function isValidBackup(data) {
+      let allowedFields = ['payload', 'schemaVersion', 'updatedAt', 'platform'];
+      let allowedPlatforms = ['android', 'ios', 'web'];
+
+      return hasRequiredFields(allowedFields) &&
+        hasOnlyAllowedFields(allowedFields) &&
+        isValidUtf8String(data.payload, 1, 900000) &&
+        data.schemaVersion is int &&
+        data.schemaVersion >= 1 &&
+        data.schemaVersion <= 10 &&
+        data.updatedAt is timestamp &&
+        data.updatedAt == request.time &&
+        data.platform is string &&
+        data.platform in allowedPlatforms;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // User-scoped encrypted/serialized health data backups
+    // Path: /users/{uid}/backups/{backupId} (e.g. /users/{uid}/backups/latest)
+    match /users/{uid}/backups/{backupId} {
+      // Strictly owner-only point read (get); collection listing is denied
+      allow get: if isOwner(uid) && isValidBackupId(backupId);
+
+      // Owner-only create with full schema, type, size, and server-timestamp validation
+      allow create: if isOwner(uid) &&
+        isValidBackupId(backupId) &&
+        isValidBackup(request.resource.data);
+
+      // Owner-only update with full schema validation and monotonic schemaVersion
+      allow update: if isOwner(uid) &&
+        isValidBackupId(backupId) &&
+        isValidBackup(request.resource.data) &&
+        request.resource.data.schemaVersion >= resource.data.schemaVersion;
+
+      // Owner-only delete to allow user-initiated cloud backup removal
+      allow delete: if isOwner(uid) && isValidBackupId(backupId);
+    }
+
+    // ===============================================================
+    // Default Deny — block all other reads and writes
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
