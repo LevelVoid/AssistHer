@@ -29,6 +29,7 @@ import {
   Pressable,
   Animated,
   Easing,
+  Keyboard,
 } from 'react-native';
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Colors, Typography, Spacing} from '../../theme';
@@ -247,6 +248,22 @@ export default function ChatbotScreen() {
 
   // Hybrid inference source state
   const [inferenceSource, setInferenceSource] = useState<InferenceSource>('hybrid');
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, e => {
+      setKeyboardHeight(e.endCoordinates.height);
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
 
   // Load persisted today's messages from WatermelonDB on mount
   useEffect(() => {
@@ -394,7 +411,7 @@ export default function ChatbotScreen() {
   }, []);
 
   return (
-    <SafeAreaView style={styles.root} edges={['top', 'bottom']}>
+    <SafeAreaView style={styles.root} edges={['top']}>
       {/* Nav bar */}
       <View style={styles.navBar}>
         <View>
@@ -415,17 +432,18 @@ export default function ChatbotScreen() {
       {/* Hybrid AI status banner */}
       <HybridStatusBanner source={inferenceSource} />
 
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        keyboardVerticalOffset={0}>
+      <View
+        style={[
+          styles.flex,
+          {paddingBottom: keyboardHeight > 0 ? keyboardHeight : Math.max(insets.bottom, 12)},
+        ]}>
 
         {/* Message list */}
         <FlatList
           ref={listRef}
           data={messages}
           keyExtractor={m => m.id}
-          contentContainerStyle={[styles.listContent, {paddingBottom: insets.bottom + 80}]}
+          contentContainerStyle={[styles.listContent, {paddingBottom: 24}]}
           showsVerticalScrollIndicator={false}
           renderItem={({item}) => (
             <ChatBubble
@@ -450,11 +468,9 @@ export default function ChatbotScreen() {
           </View>
         )}
 
-        {/* Input bar with steady bottom breathing room */}
-        <View style={{paddingBottom: 10, backgroundColor: Colors.white}}>
-          <InputBar onSend={sendMessage} disabled={isTyping} />
-        </View>
-      </KeyboardAvoidingView>
+        {/* Input bar */}
+        <InputBar onSend={sendMessage} disabled={isTyping} />
+      </View>
     </SafeAreaView>
   );
 }
