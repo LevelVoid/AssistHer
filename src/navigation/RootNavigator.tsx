@@ -91,23 +91,7 @@ function HomeStackScreen() {
       <HomeStack.Screen
         name="HomeMain"
         component={HomeScreen}
-        options={({navigation}) => ({
-          headerTitle: '',
-          headerRight: () => (
-            <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
-              <TouchableOpacity
-                onPress={() => navigation.navigate('FullCalendar')}
-                style={{padding: 4}}>
-                <CalendarDays size={24} color={Colors.textPrimary} />
-              </TouchableOpacity>
-              <TouchableOpacity
-                onPress={() => navigation.navigate('Profile')}
-                style={{marginRight: 4, padding: 4}}>
-                <CircleUserRound size={26} color={Colors.textPrimary} />
-              </TouchableOpacity>
-            </View>
-          ),
-        })}
+        options={{headerShown: false}}
       />
       <HomeStack.Screen
         name="FullCalendar"
@@ -154,25 +138,7 @@ function DietStackScreen() {
       <DietStackNav.Screen
         name="DietMain"
         component={DietScreen}
-        options={({navigation}) => ({
-          headerTitle: 'Diet',
-          headerRight: () => (
-            <TouchableOpacity
-              onPress={() => navigation.navigate('DietCalendar')}
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 19,
-                backgroundColor: Colors.white,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginRight: 4,
-                elevation: 2,
-              }}>
-              <CalendarDays size={20} color={Colors.textPrimary} />
-            </TouchableOpacity>
-          ),
-        })}
+        options={{headerShown: false}}
       />
       <DietStackNav.Screen
         name="DescribeFood"
@@ -214,25 +180,7 @@ function WorkoutStackScreen() {
       <WorkoutStackNav.Screen
         name="WorkoutMain"
         component={WorkoutScreen}
-        options={({navigation}) => ({
-          headerTitle: 'Workout',
-          headerRight: () => (
-            <TouchableOpacity
-              onPress={() => navigation.navigate('WorkoutCalendar')}
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: 19,
-                backgroundColor: Colors.white,
-                alignItems: 'center',
-                justifyContent: 'center',
-                marginRight: 4,
-                elevation: 2,
-              }}>
-              <CalendarDays size={20} color={Colors.textPrimary} />
-            </TouchableOpacity>
-          ),
-        })}
+        options={{headerShown: false}}
       />
       <WorkoutStackNav.Screen
         name="WorkoutCalendar"
@@ -251,16 +199,31 @@ function MainTabs() {
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: Colors.primary,
-        tabBarInactiveTintColor: Colors.textSecondary,
+        tabBarInactiveTintColor: Colors.textPrimary,
         tabBarStyle: {
-          backgroundColor: Colors.white,
-          borderTopColor: Colors.separator,
-          paddingBottom: 4,
-          height: 56,
+          position: 'absolute',
+          bottom: 16,
+          left: 40,
+          right: 40,
+          height: 62,
+          borderRadius: 31,
+          backgroundColor: 'rgba(255,255,255,0.96)',
+          borderTopWidth: 0,
+          paddingBottom: 6,
+          paddingTop: 6,
+          shadowColor: '#000',
+          shadowOffset: {width: 0, height: 6},
+          shadowOpacity: 0.12,
+          shadowRadius: 16,
+          elevation: 10,
+        },
+        tabBarItemStyle: {
+          borderRadius: 24,
+          marginHorizontal: 4,
         },
         tabBarLabelStyle: {
           fontSize: 11,
-          fontWeight: '500',
+          fontWeight: '600',
         },
       }}>
       <Tab.Screen

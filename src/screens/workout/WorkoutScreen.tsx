@@ -16,7 +16,8 @@ import {
   FlatList, Alert, RefreshControl, Modal, Pressable, Image,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { Timer, Flame, Footprints, Star, Dumbbell, Activity, X, Play, Clock, Edit2, Trash2 } from 'lucide-react-native';
+import { useNavigation } from '@react-navigation/native';
+import { Timer, Flame, Footprints, Star, Dumbbell, Activity, X, Play, Clock, Edit2, Trash2, CalendarDays } from 'lucide-react-native';
 import { Colors, Typography, Spacing } from '../../theme';
 import { getCurrentCyclePhase } from '../../models/stores/CycleDataStore';
 import { getUser } from '../../models/stores/UserStore';
@@ -445,6 +446,7 @@ const mr = StyleSheet.create({
 
 // ── Main Screen ───────────────────────────────────────────────────────────
 export default function WorkoutScreen() {
+  const navigation = useNavigation<any>();
   const [phase, setPhase] = useState('unknown');
   const [routines, setRoutines] = useState<ExploreRoutine[]>([]);
   const [myRoutines, setMyRoutines] = useState<UserRoutine[]>([]);
@@ -525,6 +527,17 @@ export default function WorkoutScreen() {
         contentContainerStyle={styles.content}
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}>
+
+        {/* iOS-matched scrollable top header: Calendar circle + large Workout title */}
+        <View style={styles.topActionRow}>
+          <TouchableOpacity
+            style={styles.topCircleBtn}
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate('WorkoutCalendar')}>
+            <CalendarDays size={20} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.largeTitle}>Workout</Text>
 
         <View style={styles.goalRow}>
           <GoalCard label="Activity" done={doneMin} goal={goalMin} unit="min" icon={<Timer color={Colors.primary} size={22} />} />
@@ -620,7 +633,28 @@ export default function WorkoutScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: Colors.primaryLight },
   scroll: { flex: 1 },
-  content: { padding: Spacing.lg, paddingBottom: 40 },
+  content: { paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: 120 },
+  topActionRow: { flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4 },
+  topCircleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  largeTitle: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    marginBottom: Spacing.md,
+    letterSpacing: -0.5,
+  },
   goalRow: { flexDirection: 'row', marginBottom: Spacing.xl },
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: Spacing.md },
   sectionTitle: { ...Typography.title3, color: Colors.textPrimary },

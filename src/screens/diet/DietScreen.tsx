@@ -26,7 +26,7 @@ import {getUser} from '../../models/stores/UserStore';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 import {foodListDataStore, FoodItem} from '../../models/stores/FoodListDataStore';
 import type {MealRecommendationOutput, FoodCard} from '../../services/ai/FirebaseAIHybridEngine';
-import { Plus, Utensils, PartyPopper, Sparkles, Camera, ScanBarcode, Search } from 'lucide-react-native';
+import { Plus, Utensils, PartyPopper, Sparkles, Camera, ScanBarcode, Search, CalendarDays } from 'lucide-react-native';
 
 // ── GoalEngine (mirrors GoalEngine.generateGoals in TS) ──────────────────
 // These defaults are used when no user profile exists yet.
@@ -372,6 +372,17 @@ export default function DietScreen() {
         showsVerticalScrollIndicator={false}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={Colors.primary} />}>
 
+        {/* iOS-matched scrollable top header: Calendar circle + large Diet title */}
+        <View style={styles.topActionRow}>
+          <TouchableOpacity
+            style={styles.topCircleBtn}
+            activeOpacity={0.8}
+            onPress={() => navigation.navigate('DietCalendar')}>
+            <CalendarDays size={20} color={Colors.textPrimary} />
+          </TouchableOpacity>
+        </View>
+        <Text style={styles.largeTitle}>Diet</Text>
+
         {/* Section 0: Macro ring (tap → NutritionChart matching iOS) */}
         <TouchableOpacity
           activeOpacity={0.9}
@@ -517,7 +528,28 @@ export default function DietScreen() {
 const styles = StyleSheet.create({
   root: {flex: 1, backgroundColor: Colors.primaryLight},
   scroll: {flex: 1},
-  content: {padding: Spacing.lg, paddingBottom: 100},
+  content: {paddingHorizontal: Spacing.lg, paddingTop: Spacing.sm, paddingBottom: 120},
+  topActionRow: {flexDirection: 'row', justifyContent: 'flex-end', marginBottom: 4},
+  topCircleBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: Colors.white,
+    alignItems: 'center',
+    justifyContent: 'center',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.08,
+    shadowRadius: 6,
+    elevation: 3,
+  },
+  largeTitle: {
+    fontSize: 32,
+    fontWeight: '800',
+    color: Colors.textPrimary,
+    marginBottom: Spacing.md,
+    letterSpacing: -0.5,
+  },
   sectionHeader: {
     ...Typography.title3, color: Colors.textPrimary,
     marginBottom: Spacing.sm, marginTop: Spacing.xs,
@@ -595,8 +627,8 @@ const styles = StyleSheet.create({
   emptyText: {...Typography.callout, color: Colors.textSecondary, fontWeight: '600'},
   emptySubText: {...Typography.caption1, color: Colors.textTertiary, marginTop: 4},
   fab: {
-    position: 'absolute', bottom: 28, right: 24,
-    width: 52, height: 52, borderRadius: 26,
+    position: 'absolute', bottom: 92, right: 20,
+    width: 54, height: 54, borderRadius: 27,
     backgroundColor: Colors.primary, alignItems: 'center', justifyContent: 'center',
     shadowColor: Colors.primary, shadowOffset: {width: 0, height: 4},
     shadowOpacity: 0.35, shadowRadius: 8, elevation: 6,
