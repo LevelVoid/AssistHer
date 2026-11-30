@@ -36,7 +36,7 @@ import type {GoalCard} from '../../services/ai/FirebaseAIHybridEngine';
 import {ALL_SIGNALS, PCOSSignal} from '../../models/stores/SignalDataStore';
 import {SignalDetailScreen} from './SignalDetailScreen';
 import {ImageMap} from '../../assets/images/ImageMap';
-import {MessageCircleHeart, CalendarPlus, ClipboardEdit, Pill, ChevronRight, Utensils, Dumbbell, MessageCircle, Check, Hand} from 'lucide-react-native';
+import {MessageCircleHeart, CalendarPlus, Pill, Utensils, Dumbbell, MessageCircle, Check, Hand, Plus} from 'lucide-react-native';
 
 // ── Phase colour map (mirrors Phase+UIColor extension in iOS) ─────────────
 const PHASE_COLORS: Record<string, string> = {
@@ -192,8 +192,26 @@ const SYMPTOM_CATEGORIES = [
   ]}
 ];
 
-function SymptomLoggerModal({visible, onClose, onLog, isPeriod}: {visible: boolean; onClose: () => void; onLog: (name: string) => void; isPeriod: boolean}) {
-  const [logged, setLogged] = useState<Set<string>>(new Set());
+function SymptomLoggerModal({
+  visible,
+  onClose,
+  onLog,
+  isPeriod,
+  initialLogged,
+}: {
+  visible: boolean;
+  onClose: () => void;
+  onLog: (name: string, category: string) => void;
+  isPeriod: boolean;
+  initialLogged: string[];
+}) {
+  const [logged, setLogged] = useState<Set<string>>(new Set(initialLogged));
+
+  useEffect(() => {
+    if (visible) {
+      setLogged(new Set(initialLogged));
+    }
+  }, [visible, initialLogged]);
   
   const handleToggle = (name: string, category: string) => {
     setLogged(prev => {
@@ -209,7 +227,7 @@ function SymptomLoggerModal({visible, onClose, onLog, isPeriod}: {visible: boole
           }
         }
         next.add(name);
-        onLog(name);
+        onLog(name, category);
       }
       return next;
     });
@@ -289,37 +307,214 @@ const sl = StyleSheet.create({
   },
 });
 
-/** Signals section now opens the full screen Modal */
-function Signals({onOpenLogger}: {onOpenLogger: () => void}) {
+// Helper: map symptom name → {icon, category} from SYMPTOM_CATEGORIES
+const SYMPTOM_META: Record<string, {icon: string; category: string}> = (() => {
+  const map: Record<string, {icon: string; category: string}> = {};
+  for (const cat of SYMPTOM_CATEGORIES) {
+    for (const item of cat.items) {
+      map[item.name.toLowerCase()] = {icon: item.icon, category: cat.title};
+    }
+  }
+  return map;
+})();
+
+/** Horizontal Signal Cards — 1:1 port of iOS SignalsCollectionViewCell */
+function Signals({
+  todaySymptoms,
+  onSelectSignal,
+  onOpenLogger,
+}: {
+  todaySymptoms: string[];
+  onSelectSignal: (signal: PCOSSignal) => void;
+  onOpenLogger: () => void;
+}) {
+  const loggedSet = new Set(todaySymptoms.map(s => s.toLowerCase()));
+
+  // Order: today's logged symptoms first, then remaining signals
+  const orderedSignals = [
+    ...FEATURED_SIGNALS.filter(s => loggedSet.has(s.symptomName.toLowerCase())),
+    ...FEATURED_SIGNALS.filter(s => !loggedSet.has(s.symptomName.toLowerCase())),
+  ];
+
+  type SignalCardItem =
+    | {type: 'signal'; signal: PCOSSignal; isLogged: boolean}
+    | {type: 'add'};
+
+  const items: SignalCardItem[] = [
+    ...orderedSignals.map(signal => ({
+      type: 'signal' as const,
+      signal,
+      isLogged: loggedSet.has(signal.symptomName.toLowerCase()),
+    })),
+    {type: 'add'},
+  ];
+
   return (
-    <View style={styles.sectionCard}>
-      <Text style={styles.sectionTitle}>Daily Symptoms</Text>
-      <TouchableOpacity style={sy.loggerBtn} activeOpacity={0.85} onPress={onOpenLogger}>
-        <View style={sy.iconWrap}>
-          <ClipboardEdit color={Colors.primary} size={22} />
-        </View>
-        <View style={sy.info}>
-          <Text style={sy.title}>Log Symptoms</Text>
-          <Text style={sy.subtitle}>Track bleeding, pain, skin, and mood</Text>
-        </View>
-        <ChevronRight color={Colors.textTertiary} size={24} />
-      </TouchableOpacity>
+    <View style={sy.sectionWrap}>
+      <View style={sy.sectionHeader}>
+        <Text style={styles.sectionTitle}>Daily Symptoms</Text>
+        <TouchableOpacity onPress={onOpenLogger} activeOpacity={0.7}>
+          <Text style={sy.logAllLink}>Log +</Text>
+        </TouchableOpacity>
+      </View>
+
+      <FlatList
+        data={items}
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        keyExtractor={(item, idx) =>
+          item.type === 'add' ? 'add-symptom' : `${item.signal.symptomName}-${idx}`
+        }
+        contentContainerStyle={sy.listContent}
+        renderItem={({item}) => {
+          if (item.type === 'add') {
+            return (
+              <TouchableOpacity
+                style={[sy.card, sy.addCard]}
+                activeOpacity={0.85}
+                onPress={onOpenLogger}>
+                <View style={sy.addCircle}>
+                  <Plus color={Colors.primary} size={28} strokeWidth={2.5} />
+                </View>
+                <Text style={sy.addTitle}>Add Symptom</Text>
+                <Text style={sy.cardCategory}>Log today</Text>
+              </TouchableOpacity>
+            );
+          }
+
+          const meta = SYMPTOM_META[item.signal.symptomName.toLowerCase()];
+          const imgSrc =
+            (meta?.icon && ImageMap[meta.icon]) ||
+            (item.signal.illustration && ImageMap[item.signal.illustration]) ||
+            null;
+
+          return (
+            <TouchableOpacity
+              style={[sy.card, item.isLogged && sy.cardLogged]}
+              activeOpacity={0.85}
+              onPress={() => onSelectSignal(item.signal)}>
+              <View style={sy.imgWrap}>
+                {imgSrc ? (
+                  <Image source={imgSrc} style={sy.cardImg} resizeMode="contain" />
+                ) : (
+                  <Pill color={Colors.primary} size={32} />
+                )}
+                {item.isLogged && (
+                  <View style={sy.loggedPill}>
+                    <Check color={Colors.white} size={11} strokeWidth={3} />
+                  </View>
+                )}
+              </View>
+              <View style={sy.cardBody}>
+                <Text style={sy.cardName} numberOfLines={1}>
+                  {item.signal.symptomName}
+                </Text>
+                <Text style={sy.cardCategory} numberOfLines={1}>
+                  {meta?.category ?? 'PCOS Signal'}
+                </Text>
+              </View>
+            </TouchableOpacity>
+          );
+        }}
+      />
     </View>
   );
 }
 
 const sy = StyleSheet.create({
-  loggerBtn: {
-    flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.cardBackground,
-    padding: Spacing.lg, borderRadius: 16, borderWidth: 1.5, borderColor: Colors.divider,
+  sectionWrap: {marginBottom: Spacing.lg},
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: Spacing.sm,
   },
-  iconWrap: {
-    width: 44, height: 44, borderRadius: 22, backgroundColor: Colors.primaryLight,
-    alignItems: 'center', justifyContent: 'center', marginRight: Spacing.md,
+  logAllLink: {
+    ...Typography.callout,
+    color: Colors.primary,
+    fontWeight: '700',
   },
-  info: {flex: 1},
-  title: {...Typography.callout, color: Colors.textPrimary, fontWeight: '700'},
-  subtitle: {...Typography.caption1, color: Colors.textTertiary, marginTop: 2},
+  listContent: {
+    paddingVertical: 4,
+    paddingRight: Spacing.md,
+    gap: 12,
+  },
+  card: {
+    width: 132,
+    height: 170,
+    borderRadius: 20,
+    backgroundColor: Colors.white,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.06,
+    shadowRadius: 8,
+    elevation: 2,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  cardLogged: {
+    borderColor: Colors.primary,
+  },
+  imgWrap: {
+    height: '58%',
+    backgroundColor: '#fee6f3',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+  },
+  cardImg: {
+    width: 64,
+    height: 64,
+  },
+  loggedPill: {
+    position: 'absolute',
+    top: 8,
+    right: 8,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: Colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cardBody: {
+    flex: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    justifyContent: 'center',
+  },
+  cardName: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: Colors.textPrimary,
+  },
+  cardCategory: {
+    fontSize: 11,
+    color: Colors.textSecondary,
+    marginTop: 2,
+  },
+  addCard: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 12,
+    borderStyle: 'dashed',
+    borderColor: '#f5b8d0',
+  },
+  addCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
+    backgroundColor: '#fee6f3',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 10,
+  },
+  addTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: Colors.primary,
+  },
 });
 
 /** Quick action buttons — Diet, Workout, Sleep, Chat */
@@ -477,6 +672,8 @@ export default function HomeScreen() {
   const [goalsLoading, setGoalsLoading] = useState(true);
   const [showLoggerModal, setShowLoggerModal] = useState(false);
   const [showLogPeriodModal, setShowLogPeriodModal] = useState(false);
+  const [selectedSignal, setSelectedSignal] = useState<PCOSSignal | null>(null);
+  const [todaySymptoms, setTodaySymptoms] = useState<string[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [userName, setUserName] = useState('');
 
@@ -493,7 +690,10 @@ export default function HomeScreen() {
       const user = await getUser();
       if (user) setUserName(user.name.split(' ')[0]);
 
-      await getOrCreateTodayContext();
+      const ctx = await getOrCreateTodayContext();
+      const {getSymptomsForContext} = await import('../../models/stores/SymptomLogStore');
+      const logs = await getSymptomsForContext(ctx.id);
+      setTodaySymptoms(Array.from(new Set(logs.map(l => l.symptomName))));
     } catch (e) {
       console.warn('[HomeScreen] loadData error:', e);
     }
@@ -524,11 +724,12 @@ export default function HomeScreen() {
     setRefreshing(false);
   }, [loadData, loadGoals]);
 
-  const handleSymptomLog = useCallback(async (name: string) => {
+  const handleSymptomLog = useCallback(async (name: string, category: string) => {
     try {
       const {logSymptom} = await import('../../models/stores/SymptomLogStore');
       const ctx = await getOrCreateTodayContext();
-      await logSymptom(ctx.id, name, 'other' as any);
+      await logSymptom(ctx.id, name, category.toLowerCase() as any);
+      setTodaySymptoms(prev => (prev.includes(name) ? prev : [...prev, name]));
     } catch (e) {
       console.warn('[HomeScreen] logSymptom error:', e);
     }
@@ -577,8 +778,12 @@ export default function HomeScreen() {
           onLogPeriod={() => setShowLogPeriodModal(true)}
         />
 
-        {/* Signals */}
-        <Signals onOpenLogger={() => setShowLoggerModal(true)} />
+        {/* Horizontal Signal Cards */}
+        <Signals
+          todaySymptoms={todaySymptoms}
+          onSelectSignal={setSelectedSignal}
+          onOpenLogger={() => setShowLoggerModal(true)}
+        />
 
         <QuickActions navigation={navigation} />
 
@@ -599,7 +804,22 @@ export default function HomeScreen() {
         onClose={() => setShowLoggerModal(false)}
         onLog={handleSymptomLog}
         isPeriod={phase === 'menstrual'}
+        initialLogged={todaySymptoms}
       />
+
+      {/* PCOS Signal Story Detail Modal */}
+      <Modal
+        visible={selectedSignal !== null}
+        animationType="slide"
+        presentationStyle="pageSheet"
+        onRequestClose={() => setSelectedSignal(null)}>
+        {selectedSignal && (
+          <SignalDetailScreen
+            signal={selectedSignal}
+            onClose={() => setSelectedSignal(null)}
+          />
+        )}
+      </Modal>
 
       {/* Chat FAB — bottom right */}
       <TouchableOpacity
