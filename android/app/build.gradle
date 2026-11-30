@@ -119,4 +119,6 @@ dependencies {
 
     // Enable GIF playback in React Native Image component
     implementation("com.facebook.fresco:animated-gif:3.1.3")
+
+    implementation project(':react-native-webview')
 }

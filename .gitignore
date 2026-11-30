@@ -77,3 +77,5 @@ src/config/env.ts
 *.gguf
 *.bin
 android/app/src/main/assets/models/
+.agents
+CLAUDE.md
