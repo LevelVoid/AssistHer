@@ -11,10 +11,10 @@ import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.modules.core.DeviceEventManagerModule
 import com.google.firebase.Firebase
 import com.google.firebase.ai.GenerativeModel
+import com.google.firebase.ai.InferenceMode
+import com.google.firebase.ai.OnDeviceConfig
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.GenerativeBackend
-import com.google.firebase.ai.type.InferenceMode
-import com.google.firebase.ai.type.OnDeviceConfig
 import com.google.firebase.ai.type.PublicPreviewAPI
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
@@ -131,7 +131,7 @@ class FirebaseAIHybridModule(
         )
         val response = model.generateContent(userPrompt)
         val text = response.text ?: ""
-        val source = response.inferenceSource?.name?.lowercase() ?: "hybrid"
+        val source = response.inferenceSource.toString().lowercase()
         promise.resolve(buildResultMap(text, source))
       } catch (e: Exception) {
         Log.e(TAG, "generateText failed", e)
@@ -164,7 +164,7 @@ class FirebaseAIHybridModule(
         var source = "hybrid"
 
         model.generateContentStream(userPrompt).collect { chunk ->
-          chunk.inferenceSource?.name?.lowercase()?.let { source = it }
+          source = chunk.inferenceSource.toString().lowercase()
           val piece = chunk.text
           if (!piece.isNullOrEmpty()) {
             fullText.append(piece)
@@ -201,7 +201,7 @@ class FirebaseAIHybridModule(
         )
         val response = model.generateContent(userPrompt)
         val text = response.text ?: "{}"
-        val source = response.inferenceSource?.name?.lowercase() ?: "hybrid"
+        val source = response.inferenceSource.toString().lowercase()
         promise.resolve(buildResultMap(text, source))
       } catch (e: Exception) {
         Log.e(TAG, "generateJSON failed", e)
@@ -238,7 +238,7 @@ class FirebaseAIHybridModule(
 
         val response = model.generateContent(prompt)
         val text = response.text ?: "{}"
-        val source = response.inferenceSource?.name?.lowercase() ?: "in_cloud"
+        val source = response.inferenceSource.toString().lowercase()
         promise.resolve(buildResultMap(text, source))
       } catch (e: Exception) {
         Log.e(TAG, "analyzeImage failed", e)

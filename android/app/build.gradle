@@ -124,9 +124,9 @@ dependencies {
     implementation project(':react-native-webview')
 
     // Firebase AI Logic (Hybrid Inference: Gemini Nano on-device + Gemini cloud fallback)
-    implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
+    implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
     implementation("com.google.firebase:firebase-ai")
-    implementation("com.google.firebase:firebase-ai-ondevice:16.0.0-beta08")
+    implementation("com.google.firebase:firebase-ai-ondevice:16.0.0-beta03")
     implementation("com.google.firebase:firebase-appcheck-playintegrity")
     implementation("com.google.firebase:firebase-appcheck-debug")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
