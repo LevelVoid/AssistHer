@@ -14,7 +14,7 @@ import React, {useEffect, useState, useCallback, useRef} from 'react';
 import {
   View, Text, StyleSheet, ScrollView, TouchableOpacity,
   ActivityIndicator, Alert, Modal, TextInput, FlatList,
-  Platform, RefreshControl, Pressable,
+  Platform, RefreshControl, Pressable, Image,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation, useFocusEffect} from '@react-navigation/native';
@@ -26,7 +26,8 @@ import {getUser} from '../../models/stores/UserStore';
 import {getOrCreateTodayContext} from '../../models/stores/DailyContextStore';
 import {foodListDataStore, FoodItem} from '../../models/stores/FoodListDataStore';
 import type {MealRecommendationOutput, FoodCard} from '../../services/ai/FirebaseAIHybridEngine';
-import { Plus, Utensils, PartyPopper, Sparkles, Camera, ScanBarcode, Search, CalendarDays } from 'lucide-react-native';
+import {ImageMap} from '../../assets/images/ImageMap';
+import { Plus, Utensils, PartyPopper, Sparkles, Camera, ScanBarcode, Search, CalendarDays, Trash2 } from 'lucide-react-native';
 
 // ── GoalEngine (mirrors GoalEngine.generateGoals in TS) ──────────────────
 // These defaults are used when no user profile exists yet.
@@ -90,46 +91,126 @@ function FoodSuggestionCard({food, onLog}: {food: FoodCard; onLog: (f: FoodCard)
 }
 
 const sug = StyleSheet.create({
-  card: {backgroundColor: Colors.cardBackground, borderRadius: 14, padding: Spacing.md, marginBottom: Spacing.sm},
+  card: {
+    backgroundColor: Colors.cardBackground,
+    borderRadius: 16,
+    padding: 14,
+    marginBottom: 14,
+    borderWidth: 1,
+    borderColor: '#F0E6E9',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 4,
+    elevation: 1,
+  },
   top: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4},
   name: {...Typography.callout, color: Colors.textPrimary, fontWeight: '700', flex: 1},
   tag: {borderRadius: 8, paddingHorizontal: 8, paddingVertical: 2, marginLeft: 6},
   tagText: {...Typography.caption1, fontWeight: '700'},
   macro: {...Typography.caption1, color: Colors.textSecondary, marginBottom: 2},
-  desc: {...Typography.caption1, color: Colors.textTertiary, lineHeight: 16},
+  desc: {...Typography.caption1, color: Colors.textTertiary, lineHeight: 18},
   logBtn: {marginTop: Spacing.sm, alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center'},
   logBtnText: {...Typography.caption1, color: Colors.primary, fontWeight: '700'},
 });
 
-// ── Meal log row ──────────────────────────────────────────────────────────
+// ── Meal log card (mirrors iOS LogsTableViewCell / diet.png) ──────────────
 function MealRow({meal, onDelete}: {meal: any; onDelete: () => void}) {
+  const cal = Math.round(meal.customCalories ?? meal.calories ?? 0);
+  const p = Math.round(meal.proteinContent ?? meal.proteinG ?? 0);
+  const c = Math.round(meal.carbsContent ?? meal.carbsG ?? 0);
+  const f = Math.round(meal.fatsContent ?? meal.fatsG ?? 0);
+
+  const confirmDelete = () =>
+    Alert.alert('Delete Meal', `Remove "${meal.name}"?`, [
+      {text: 'Cancel', style: 'cancel'},
+      {text: 'Delete', style: 'destructive', onPress: onDelete},
+    ]);
+
   return (
-    <Pressable
-      style={ml.row}
-      onLongPress={() => Alert.alert('Delete Meal', `Remove "${meal.name}"?`, [
-        {text: 'Cancel', style: 'cancel'},
-        {text: 'Delete', style: 'destructive', onPress: onDelete},
-      ])}>
-      <View style={ml.info}>
-        <Text style={ml.name} numberOfLines={1}>{meal.name}</Text>
-        <Text style={ml.macros}>
-          P {Math.round(meal.proteinContent)}g · C {Math.round(meal.carbsContent)}g · F {Math.round(meal.fatsContent)}g
-        </Text>
+    <Pressable style={ml.card} onLongPress={confirmDelete}>
+      <View style={ml.thumbWrap}>
+        {ImageMap.dietPlaceholder ? (
+          <Image source={ImageMap.dietPlaceholder} style={ml.thumb} resizeMode="cover" />
+        ) : (
+          <Utensils color={Colors.primary} size={26} />
+        )}
       </View>
-      <Text style={ml.cal}>{Math.round(meal.customCalories || 0)} kcal</Text>
+
+      <View style={ml.body}>
+        <View style={ml.topRow}>
+          <Text style={ml.name} numberOfLines={1}>{meal.name}</Text>
+          <TouchableOpacity
+            onPress={confirmDelete}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+            style={ml.delBtn}>
+            <Trash2 color={Colors.textTertiary} size={16} />
+          </TouchableOpacity>
+        </View>
+
+        <Text style={ml.cal}>{cal} kcal</Text>
+
+        <View style={ml.macroRow}>
+          <View style={ml.pill}>
+            <View style={[ml.dot, {backgroundColor: '#34C759'}]} />
+            <Text style={ml.pillText}>{p}g P</Text>
+          </View>
+          <View style={ml.pill}>
+            <View style={[ml.dot, {backgroundColor: '#FF9500'}]} />
+            <Text style={ml.pillText}>{c}g C</Text>
+          </View>
+          <View style={ml.pill}>
+            <View style={[ml.dot, {backgroundColor: '#5856D6'}]} />
+            <Text style={ml.pillText}>{f}g F</Text>
+          </View>
+        </View>
+      </View>
     </Pressable>
   );
 }
 
 const ml = StyleSheet.create({
-  row: {
-    flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between',
-    paddingVertical: Spacing.md, borderBottomWidth: 1, borderBottomColor: Colors.divider,
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: Colors.white,
+    borderRadius: 20,
+    padding: 12,
+    marginBottom: 12,
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 2},
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 2,
   },
-  info: {flex: 1, marginRight: Spacing.md},
-  name: {...Typography.callout, color: Colors.textPrimary, fontWeight: '600'},
-  macros: {...Typography.caption1, color: Colors.textTertiary, marginTop: 2},
-  cal: {...Typography.callout, color: Colors.primary, fontWeight: '700'},
+  thumbWrap: {
+    width: 68,
+    height: 68,
+    borderRadius: 14,
+    backgroundColor: '#FCEEED',
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginRight: 14,
+  },
+  thumb: {width: 68, height: 68},
+  body: {flex: 1},
+  topRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between'},
+  name: {...Typography.callout, color: Colors.textPrimary, fontWeight: '700', flex: 1, marginRight: 8},
+  delBtn: {padding: 4},
+  cal: {...Typography.footnote, color: Colors.primary, fontWeight: '700', marginTop: 2, marginBottom: 8},
+  macroRow: {flexDirection: 'row', alignItems: 'center', gap: 8},
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F7F7F9',
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 10,
+    gap: 5,
+  },
+  dot: {width: 7, height: 7, borderRadius: 3.5},
+  pillText: {...Typography.caption, color: Colors.textSecondary, fontWeight: '600'},
 });
 
 // ── Add Meal Modal (Search Food Catalog) ─────────────────────────────────────
@@ -420,10 +501,10 @@ export default function DietScreen() {
           )}
         </View>
 
-        {/* Section 2: Today's Meals */}
-        <Text style={styles.sectionHeader}>Today's Meals</Text>
-        <View style={styles.sectionCard}>
-          {meals.length === 0 ? (
+        {/* Section 2: Today's Meals (standalone iOS cards) */}
+        <Text style={styles.sectionHeader}>Today&apos;s Meals</Text>
+        {meals.length === 0 ? (
+          <View style={styles.sectionCard}>
             <View style={styles.emptyState}>
               <View style={styles.emptyIconWrap}>
                 <Utensils color={Colors.textTertiary} size={32} />
@@ -431,12 +512,12 @@ export default function DietScreen() {
               <Text style={styles.emptyText}>No meals logged yet today</Text>
               <Text style={styles.emptySubText}>Tap + to log your first meal</Text>
             </View>
-          ) : (
-            meals.map(m => (
-              <MealRow key={m.id} meal={m} onDelete={() => handleDeleteMeal(m.id)} />
-            ))
-          )}
-        </View>
+          </View>
+        ) : (
+          meals.map(m => (
+            <MealRow key={m.id} meal={m} onDelete={() => handleDeleteMeal(m.id)} />
+          ))
+        )}
       </ScrollView>
 
       {/* FAB — mirrors the pink circular Add button in iOS diet.png */}
