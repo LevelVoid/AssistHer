@@ -22,6 +22,7 @@ import WorkoutScreen from '../screens/workout/WorkoutScreen';
 import OnboardingScreen from '../screens/onboarding/OnboardingScreen';
 import ChatbotScreen from '../screens/chat/ChatbotScreen';
 import ProfileScreen from '../screens/profile/ProfileScreen';
+import RemindersScreen from '../screens/profile/RemindersScreen';
 import FullCalendarScreen from '../screens/home/FullCalendarScreen';
 import SleepLoggerScreen from '../screens/home/SleepLoggerScreen';
 import SleepReportScreen from '../screens/home/SleepReportScreen';
@@ -42,6 +43,7 @@ export type HomeStackParamList = {
   HomeMain: undefined;
   Chatbot: undefined;
   Profile: undefined;
+  Reminders: undefined;
   FullCalendar: undefined;
   SymptomLogger: undefined;
   SleepLogger: undefined;
@@ -130,7 +132,12 @@ function HomeStackScreen() {
       <HomeStack.Screen
         name="Profile"
         component={ProfileScreen}
-        options={{headerTitle: 'Health Details'}}
+        options={{headerTitle: 'Profile'}}
+      />
+      <HomeStack.Screen
+        name="Reminders"
+        component={RemindersScreen}
+        options={{headerTitle: 'Reminders'}}
       />
     </HomeStack.Navigator>
   );

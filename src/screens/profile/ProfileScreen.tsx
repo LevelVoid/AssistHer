@@ -16,6 +16,8 @@ import {
   TextInput, Alert, Modal, Pressable, RefreshControl,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
+import {useNavigation} from '@react-navigation/native';
+import {Bell} from 'lucide-react-native';
 import {Colors, Typography, Spacing} from '../../theme';
 import {getUser, updateUser} from '../../models/stores/UserStore';
 
@@ -167,10 +169,13 @@ const DB_TO_PHENOTYPE: Record<string, string> = Object.fromEntries(Object.entrie
 
 // ── Main Screen ───────────────────────────────────────────────────────────
 export default function ProfileScreen() {
+  const navigation = useNavigation<any>();
   const [user, setUser] = useState<any>(null);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [picker, setPicker] = useState<{field: string; options: string[]} | null>(null);
+  const [heightUnit, setHeightUnit] = useState<'cm' | 'in'>('cm');
+  const [weightUnit, setWeightUnit] = useState<'kg' | 'lbs'>('kg');
 
   const load = useCallback(async () => {
     const u = await getUser().catch(() => null);
@@ -223,29 +228,85 @@ export default function ProfileScreen() {
           </Text>
         </View>
 
+        {/* Reminders (matches iOS ProfileTableViewController) */}
+        <SectionHeader title="Preferences" />
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={[ir.row, {borderBottomWidth: 0}]}
+            onPress={() => navigation.navigate('Reminders')}>
+            <View style={{flexDirection: 'row', alignItems: 'center', gap: 10}}>
+              <View style={{width: 30, height: 30, borderRadius: 8, backgroundColor: '#fee6f3', alignItems: 'center', justifyContent: 'center'}}>
+                <Bell color={Colors.primary} size={16} />
+              </View>
+              <Text style={ir.label}>Reminders</Text>
+            </View>
+            <Text style={ir.chevron}>›</Text>
+          </TouchableOpacity>
+        </View>
+
         {/* Health Details */}
-        <SectionHeader title="Health Details" />
+        <View style={{flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end', paddingRight: Spacing.lg}}>
+          <SectionHeader title="Health Details" />
+          <View style={{flexDirection: 'row', gap: 6, paddingBottom: 6}}>
+            <TouchableOpacity
+              onPress={() => setHeightUnit(u => (u === 'cm' ? 'in' : 'cm'))}
+              style={{backgroundColor: Colors.white, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10}}>
+              <Text style={{fontSize: 11, fontWeight: '700', color: Colors.primary}}>{heightUnit.toUpperCase()}</Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => setWeightUnit(u => (u === 'kg' ? 'lbs' : 'kg'))}
+              style={{backgroundColor: Colors.white, paddingHorizontal: 10, paddingVertical: 4, borderRadius: 10}}>
+              <Text style={{fontSize: 11, fontWeight: '700', color: Colors.primary}}>{weightUnit.toUpperCase()}</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
         <View style={styles.card}>
           <InfoRow label="Full Name" value={user?.name || ''} editable
             onEdit={v => save('name', v)} />
-          <InfoRow label="Date of Birth" value={user?.dateOfBirth ? formatDOB(user.dateOfBirth) : ''} />
+          <InfoRow
+            label="Date of Birth"
+            value={user?.dateOfBirth ? formatDOB(user.dateOfBirth) : ''}
+            editable
+            onEdit={v => {
+              const parsed = new Date(v);
+              if (!isNaN(parsed.getTime())) {
+                save('dateOfBirth', parsed.toISOString().split('T')[0]);
+              }
+            }}
+          />
           <InfoRow label="Age" value={user?.dateOfBirth ? ageFromDOB(user.dateOfBirth) : '—'} />
           <InfoRow
             label="Height"
-            value={user?.heightCm ? `${user.heightCm} cm` : ''}
+            value={
+              user?.heightCm
+                ? heightUnit === 'cm'
+                  ? `${Math.round(user.heightCm)} cm`
+                  : `${(user.heightCm / 2.54).toFixed(1)} in`
+                : ''
+            }
             editable
             onEdit={v => {
               const n = parseFloat(v);
-              if (!isNaN(n) && n > 50 && n < 250) save('heightCm', String(n));
+              if (isNaN(n)) return;
+              const cm = heightUnit === 'cm' ? n : n * 2.54;
+              if (cm > 50 && cm < 250) save('heightCm', String(Math.round(cm * 10) / 10));
             }}
           />
           <InfoRow
             label="Weight"
-            value={user?.weightKg ? `${user.weightKg} kg` : ''}
+            value={
+              user?.weightKg
+                ? weightUnit === 'kg'
+                  ? `${Math.round(user.weightKg * 10) / 10} kg`
+                  : `${(user.weightKg * 2.20462).toFixed(1)} lbs`
+                : ''
+            }
             editable
             onEdit={v => {
               const n = parseFloat(v);
-              if (!isNaN(n) && n > 20 && n < 300) save('weightKg', String(n));
+              if (isNaN(n)) return;
+              const kg = weightUnit === 'kg' ? n : n / 2.20462;
+              if (kg > 20 && kg < 300) save('weightKg', String(Math.round(kg * 10) / 10));
             }}
           />
           <InfoRow
@@ -350,8 +411,17 @@ const styles = StyleSheet.create({
   avatarText: {color: Colors.white, fontSize: 28, fontWeight: '700'},
   userName: {...Typography.title1, color: Colors.textPrimary, marginBottom: 4},
   userSub: {...Typography.callout, color: Colors.textTertiary},
-  card: {backgroundColor: Colors.white, marginHorizontal: 0, marginBottom: 0,
-    borderTopWidth: 1, borderTopColor: Colors.divider},
+  card: {
+    backgroundColor: Colors.white,
+    marginHorizontal: Spacing.lg,
+    borderRadius: 18,
+    overflow: 'hidden',
+    shadowColor: '#000',
+    shadowOffset: {width: 0, height: 1},
+    shadowOpacity: 0.04,
+    shadowRadius: 6,
+    elevation: 1,
+  },
   footer: {
     ...Typography.caption1, color: Colors.textTertiary, textAlign: 'center',
     paddingHorizontal: Spacing.xl, paddingTop: Spacing.xl, paddingBottom: Spacing.lg,
