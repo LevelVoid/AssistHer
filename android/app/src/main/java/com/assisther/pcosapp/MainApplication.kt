@@ -6,6 +6,11 @@ import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
 import com.facebook.react.ReactNativeApplicationEntryPoint.loadReactNative
 import com.facebook.react.defaults.DefaultReactHost.getDefaultReactHost
+import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
+import com.google.firebase.appcheck.appCheck
+import com.google.firebase.appcheck.debug.DebugAppCheckProviderFactory
+import com.google.firebase.appcheck.playintegrity.PlayIntegrityAppCheckProviderFactory
 
 class MainApplication : Application(), ReactApplication {
 
@@ -22,6 +27,14 @@ class MainApplication : Application(), ReactApplication {
 
   override fun onCreate() {
     super.onCreate()
+    FirebaseApp.initializeApp(this)
+    Firebase.appCheck.installAppCheckProviderFactory(
+      if (BuildConfig.DEBUG) {
+        DebugAppCheckProviderFactory.getInstance()
+      } else {
+        PlayIntegrityAppCheckProviderFactory.getInstance()
+      }
+    )
     loadReactNative(this)
   }
 }

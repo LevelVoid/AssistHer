@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "134089969954",
+    "project_id": "assisther-a43ed",
+    "storage_bucket": "assisther-a43ed.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:134089969954:android:85452feda8f92495edd57b",
+        "android_client_info": {
+          "package_name": "com.assisther.pcosapp"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAvBQbp7jvSSrtqsxgWwRvIJY0ftMByl0E"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
