@@ -37,7 +37,7 @@ export function createStorage(id: string): KVStorage {
 }
 
 /** App-level storage singleton — replaces UserDefaults.standard */
-export const appStorage: KVStorage = createStorage('adira-app-storage');
+export const appStorage: KVStorage = createStorage('assisther-app-storage');
 
 /** Onboarding temp storage (cleared after user is created in WatermelonDB) */
-export const onboardingStorage: KVStorage = createStorage('adira-onboarding');
+export const onboardingStorage: KVStorage = createStorage('assisther-onboarding');

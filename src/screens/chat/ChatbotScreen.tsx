@@ -122,7 +122,7 @@ const QUICK_PROMPTS = [
 ];
 
 const WELCOME_TEXT =
-  "Hi! I'm Adira, your PCOS health coach.\n\nI can help with meal ideas, understanding your symptoms, cycle questions, or anything PCOS-related.\n\nWhat's on your mind today?";
+  "Hi! I'm AssistHer, your PCOS health coach.\n\nI can help with meal ideas, understanding your symptoms, cycle questions, or anything PCOS-related.\n\nWhat's on your mind today?";
 
 // ── Typing Dots (3-dot bounce) ─────────────────────────────────────────────
 // Rendered INSIDE ChatBubble when text === '' (waiting for first token).
@@ -211,7 +211,7 @@ function InputBar({
     <View style={styles.inputBar}>
       <TextInput
         style={styles.inputField}
-        placeholder="Ask Adira anything…"
+        placeholder="Ask AssistHer anything…"
         placeholderTextColor={Colors.textTertiary}
         value={text}
         onChangeText={setText}
@@ -385,7 +385,7 @@ export default function ChatbotScreen() {
 
 
   const handleClearChat = useCallback(() => {
-    Alert.alert('Clear Chat', 'Start a new conversation with Adira?', [
+    Alert.alert('Clear Chat', 'Start a new conversation with AssistHer?', [
       {
         text: 'Clear',
         style: 'destructive',
@@ -454,7 +454,7 @@ export default function ChatbotScreen() {
       {/* Nav bar */}
       <View style={styles.navBar}>
         <View>
-          <Text style={styles.navTitle}>Adira</Text>
+          <Text style={styles.navTitle}>AssistHer</Text>
           <Text style={styles.navSubtitle}>
             {modelStatus === 'ready' ? 'PCOS Coach • On-device 🟢' : 'PCOS Coach • Online'}
           </Text>

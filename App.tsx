@@ -1,5 +1,5 @@
 /**
- * Adira — PCOS Health Companion (Android)
+ * AssistHer — PCOS Health Companion (Android)
  *
  * Root component — equivalent to AppDelegate.swift + SceneDelegate.swift.
  *

@@ -38,7 +38,7 @@ import {
 // (equivalent to CoreData's .sqlite file in the app sandbox).
 const adapter = new SQLiteAdapter({
   schema,
-  dbName: 'adira_pcos_db',
+  dbName: 'assisther_pcos_db',
   // jsi: true enables the JSI (JavaScript Interface) bridge for 10x faster
   // read/write operations vs the bridge-based approach. Requires New Architecture.
   jsi: true,

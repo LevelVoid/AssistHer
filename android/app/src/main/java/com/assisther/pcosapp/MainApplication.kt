@@ -1,4 +1,4 @@
-package com.adira.pcosapp
+package com.assisther.pcosapp
 
 import android.app.Application
 import com.facebook.react.PackageList
