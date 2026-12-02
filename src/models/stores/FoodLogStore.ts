@@ -8,8 +8,35 @@
 import {Q} from '@nozbe/watermelondb';
 import {database} from '../database';
 import {FoodLog} from '../index';
+import {appStorage} from '../../services/storage/mmkv';
 
 const foodLogs = database.collections.get<FoodLog>('food_logs');
+const FOOD_IMAGE_KEY_PREFIX = 'food_log_image_';
+
+export function setFoodLogImage(logId: string, imageUri?: string | null): void {
+  if (!imageUri) return;
+  try {
+    appStorage.set(`${FOOD_IMAGE_KEY_PREFIX}${logId}`, imageUri);
+  } catch {
+    // Non-fatal
+  }
+}
+
+export function getFoodLogImage(logId: string): string | null {
+  try {
+    return appStorage.getString(`${FOOD_IMAGE_KEY_PREFIX}${logId}`) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function deleteFoodLogImage(logId: string): void {
+  try {
+    appStorage.delete(`${FOOD_IMAGE_KEY_PREFIX}${logId}`);
+  } catch {
+    // Non-fatal
+  }
+}
 
 export interface FoodEntry {
   name: string;
@@ -109,6 +136,7 @@ export async function deleteFoodLog(logId: string): Promise<void> {
   await database.write(async () => {
     await record.destroyPermanently();
   });
+  deleteFoodLogImage(logId);
 }
 
 // ── DietScreen convenience API ─────────────────────────────────────────
@@ -129,6 +157,7 @@ export async function getTodayFoodLogs() {
     fatsContent: l.fatsG,
     customCalories: l.calories,
     timeStamp: l.loggedAt,
+    imageUri: getFoodLogImage(l.id),
   }));
 }
 
@@ -143,8 +172,9 @@ export async function logFood(
   carbs: number,
   fats: number,
   calories: number,
+  imageUri?: string | null,
 ): Promise<FoodLog> {
-  return await database.write(async () =>
+  const created = await database.write(async () =>
     foodLogs.create(r => {
       r.dailyContextId = ctxId;
       r.name = name;
@@ -155,6 +185,10 @@ export async function logFood(
       r.loggedAt = new Date();
     }),
   );
+  if (imageUri) {
+    setFoodLogImage(created.id, imageUri);
+  }
+  return created;
 }
 
 /** Delete a food log by id — alias used by DietScreen */

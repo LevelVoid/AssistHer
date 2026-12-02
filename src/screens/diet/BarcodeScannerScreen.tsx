@@ -15,6 +15,7 @@ import {
   Alert,
   TextInput,
   ScrollView,
+  Image,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
@@ -45,6 +46,7 @@ export default function BarcodeScannerScreen() {
   const [protein, setProtein] = useState('');
   const [carbs, setCarbs] = useState('');
   const [fats, setFats] = useState('');
+  const [productImageUrl, setProductImageUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!hasPermission) {
@@ -64,6 +66,9 @@ export default function BarcodeScannerScreen() {
         const p = json.product;
         const n = p.nutriments || {};
         setProductName(p.product_name || p.brands || `Product ${code}`);
+        setProductImageUrl(
+          p.image_front_small_url || p.image_front_url || p.image_url || null,
+        );
         setCalories(String(Math.round(n['energy-kcal_serving'] ?? n['energy-kcal_100g'] ?? 0)));
         setProtein(String(Math.round(n.proteins_serving ?? n.proteins_100g ?? 0)));
         setCarbs(String(Math.round(n.carbohydrates_serving ?? n.carbohydrates_100g ?? 0)));
@@ -78,6 +83,7 @@ export default function BarcodeScannerScreen() {
               text: 'Enter Manually',
               onPress: () => {
                 setProductName(`Packaged Item (${code})`);
+                setProductImageUrl(null);
                 setCalories('0');
                 setProtein('0');
                 setCarbs('0');
@@ -125,6 +131,7 @@ export default function BarcodeScannerScreen() {
         parseFloat(carbs) || 0,
         parseFloat(fats) || 0,
         parseFloat(calories) || 0,
+        productImageUrl,
       );
       navigation.goBack();
     } catch {
@@ -140,6 +147,20 @@ export default function BarcodeScannerScreen() {
         <ScrollView contentContainerStyle={styles.confirmContent}>
           <Text style={styles.confirmTitle}>Scanned Product</Text>
           <Text style={styles.barcodeSub}>Barcode: {barcode}</Text>
+
+          {productImageUrl ? (
+            <Image
+              source={{uri: productImageUrl}}
+              style={{
+                width: '100%',
+                height: 160,
+                borderRadius: 16,
+                marginBottom: Spacing.md,
+                backgroundColor: Colors.white,
+              }}
+              resizeMode="contain"
+            />
+          ) : null}
 
           <View style={styles.card}>
             <Text style={styles.label}>Product Name</Text>

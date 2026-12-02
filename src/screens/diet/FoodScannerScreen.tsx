@@ -15,6 +15,7 @@ import {
   Alert,
   TextInput,
   ScrollView,
+  Image,
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
@@ -42,6 +43,7 @@ export default function FoodScannerScreen() {
   const [carbs, setCarbs] = useState('');
   const [fats, setFats] = useState('');
   const [impactTag, setImpactTag] = useState('Whole Food');
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
 
   useEffect(() => {
     if (!hasPermission) {
@@ -57,7 +59,20 @@ export default function FoodScannerScreen() {
       const filePath = photo.path.startsWith('file://') ? photo.path.slice(7) : photo.path;
       const base64 = await RNFS.readFile(filePath, 'base64');
 
+      // Persist a copy of the meal photo so it stays available on DietScreen cards
+      let savedUri = photo.path.startsWith('file://') ? photo.path : `file://${filePath}`;
+      try {
+        const dir = `${RNFS.DocumentDirectoryPath}/meal_photos`;
+        await RNFS.mkdir(dir);
+        const destPath = `${dir}/meal_${Date.now()}.jpg`;
+        await RNFS.copyFile(filePath, destPath);
+        savedUri = `file://${destPath}`;
+      } catch {
+        // Fallback to original camera file URI if copy fails
+      }
+
       const {output} = await aiBrain.analyzeFoodImage(base64);
+      setPhotoUri(savedUri);
       setMealName(output.name);
       setCalories(String(output.calories));
       setProtein(String(output.protein));
@@ -87,6 +102,7 @@ export default function FoodScannerScreen() {
         parseFloat(carbs) || 0,
         parseFloat(fats) || 0,
         parseFloat(calories) || 0,
+        photoUri,
       );
       navigation.goBack();
     } catch {
@@ -106,6 +122,20 @@ export default function FoodScannerScreen() {
               <Text style={styles.tagText}>{impactTag}</Text>
             </View>
           </View>
+
+          {photoUri ? (
+            <Image
+              source={{uri: photoUri}}
+              style={{
+                width: '100%',
+                height: 180,
+                borderRadius: 16,
+                marginBottom: Spacing.md,
+                backgroundColor: Colors.white,
+              }}
+              resizeMode="cover"
+            />
+          ) : null}
 
           <View style={styles.card}>
             <Text style={styles.label}>Meal Name</Text>

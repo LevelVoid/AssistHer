@@ -78,6 +78,7 @@ class AIBrain {
   private hybridEngine: FirebaseAIHybridEngine;
   private chatHistory: ConversationTurn[] = [];
   private _lastInferenceSource: InferenceSource = 'hybrid';
+  private inFlightDailyGoals: Promise<{output: DailyGoalsOutput; source: InferenceSource}> | null = null;
 
   private constructor() {
     this.hybridEngine = new FirebaseAIHybridEngine();
@@ -191,7 +192,7 @@ User: ${text}`;
     const result = await this.hybridEngine.generateJSON(systemPrompt, context, {
       mode: 'prefer_on_device',
       temperature: 0.5,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 4096,
     });
     this._lastInferenceSource = result.inferenceSource;
     return {
@@ -208,7 +209,7 @@ User: ${text}`;
     const result = await this.hybridEngine.generateJSON(GOALS_INSTRUCTIONS, context, {
       mode: 'prefer_on_device',
       temperature: 0.5,
-      maxOutputTokens: 2048,
+      maxOutputTokens: 4096,
     });
     this._lastInferenceSource = result.inferenceSource;
     return {
@@ -232,7 +233,7 @@ User: ${text}`;
     const result = await this.hybridEngine.generateText(SLEEP_INSIGHT_PROMPT, userPrompt, {
       mode: 'prefer_on_device',
       temperature: 0.6,
-      maxOutputTokens: 1024,
+      maxOutputTokens: 2048,
     });
     this._lastInferenceSource = result.inferenceSource;
     const payload = {insight: result.text.trim(), source: result.inferenceSource};
@@ -251,7 +252,7 @@ User: ${text}`;
       {
         mode: 'prefer_on_device',
         temperature: 0.3,
-        maxOutputTokens: 1024,
+        maxOutputTokens: 2048,
       },
     );
     this._lastInferenceSource = result.inferenceSource;
@@ -314,13 +315,26 @@ User: ${text}`;
         'ai_cache_daily_goals',
       );
       if (cached?.output?.goals?.length) return cached;
+      if (this.inFlightDailyGoals) return this.inFlightDailyGoals;
     }
-    const context = await buildContext();
-    const result = await this.generateDailyGoals(context);
-    if (result.output.goals.length > 0) {
-      writeDailyCache('ai_cache_daily_goals', result);
+
+    const request = (async () => {
+      const context = await buildContext();
+      const result = await this.generateDailyGoals(context);
+      if (result.output.goals.length > 0) {
+        writeDailyCache('ai_cache_daily_goals', result);
+      }
+      return result;
+    })();
+
+    this.inFlightDailyGoals = request;
+    try {
+      return await request;
+    } finally {
+      if (this.inFlightDailyGoals === request) {
+        this.inFlightDailyGoals = null;
+      }
     }
-    return result;
   }
 
   resetChat(): void {

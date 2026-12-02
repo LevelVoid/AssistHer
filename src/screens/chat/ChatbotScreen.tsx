@@ -34,7 +34,7 @@ import {
 import {SafeAreaView, useSafeAreaInsets} from 'react-native-safe-area-context';
 import {Colors, Typography, Spacing} from '../../theme';
 import {aiBrain, type InferenceSource} from '../../services/ai/AIBrain';
-import {saveChatMessage, loadTodayMessages} from '../../models/stores/ChatMessageStore';
+import {saveChatMessage, loadTodayMessages, clearChatHistory} from '../../models/stores/ChatMessageStore';
 
 // ── Types ─────────────────────────────────────────────────────────────────
 interface Message {
@@ -278,9 +278,10 @@ export default function ChatbotScreen() {
             timestamp: m.createdAt ?? Date.now(),
           }));
           setMessages(mapped);
-          setShowQuickPrompts(false);
+          const hasUserMsg = saved.some((m: any) => m.role === 'user');
+          setShowQuickPrompts(!hasUserMsg);
         } else {
-          // First open today — show welcome message (mirrors loadPersistedMessages in iOS)
+          // Empty state — show welcome message + quick prompts without polluting DB
           const welcome: Message = {
             id: 'welcome',
             text: WELCOME_TEXT,
@@ -288,7 +289,7 @@ export default function ChatbotScreen() {
             timestamp: Date.now(),
           };
           setMessages([welcome]);
-          await saveChatMessage('assistant', WELCOME_TEXT);
+          setShowQuickPrompts(true);
         }
       } catch {
         // Graceful degradation — show welcome even if DB fails
@@ -384,25 +385,29 @@ export default function ChatbotScreen() {
 
 
   const handleClearChat = useCallback(() => {
-    Alert.alert('Clear Chat', 'Start a new conversation with AssistHer?', [
-      {
-        text: 'Clear',
-        style: 'destructive',
-        onPress: async () => {
-          aiBrain.resetChat();
-          const welcome: Message = {
-            id: 'welcome-' + Date.now(),
-            text: WELCOME_TEXT,
-            sender: 'ai',
-            timestamp: Date.now(),
-          };
-          setMessages([welcome]);
-          setShowQuickPrompts(true);
-          await saveChatMessage('assistant', WELCOME_TEXT).catch(() => {});
+    Alert.alert(
+      'Clear Chat History?',
+      'This will permanently delete your past messages from this device and start a fresh chat with AssistHer. Your health logs won’t be affected.',
+      [
+        {text: 'Cancel', style: 'cancel'},
+        {
+          text: 'Delete & Start Fresh',
+          style: 'destructive',
+          onPress: async () => {
+            await clearChatHistory().catch(() => {});
+            aiBrain.resetChat();
+            const welcome: Message = {
+              id: 'welcome-' + Date.now(),
+              text: WELCOME_TEXT,
+              sender: 'ai',
+              timestamp: Date.now(),
+            };
+            setMessages([welcome]);
+            setShowQuickPrompts(true);
+          },
         },
-      },
-      {text: 'Cancel', style: 'cancel'},
-    ]);
+      ],
+    );
   }, []);
 
   const handleLongPress = useCallback((text: string) => {

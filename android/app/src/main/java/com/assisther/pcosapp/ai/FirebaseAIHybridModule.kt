@@ -126,7 +126,7 @@ class FirebaseAIHybridModule(
     jsonOutput: Boolean = false
   ): GenerativeModel {
     val ai = Firebase.ai(
-      backend = GenerativeBackend.googleAI(),
+      backend = GenerativeBackend.agentPlatform(location = "global"),
       useLimitedUseAppCheckTokens = true
     )
 
@@ -299,7 +299,7 @@ class FirebaseAIHybridModule(
           systemPrompt = systemPrompt,
           mode = InferenceMode.PREFER_IN_CLOUD,
           temperature = 0.4f,
-          maxOutputTokens = 768,
+          maxOutputTokens = 4096,
           jsonOutput = true
         )
 
@@ -312,6 +312,15 @@ class FirebaseAIHybridModule(
         val text = response.text ?: "{}"
         val source = response.inferenceSource.toString().lowercase()
         promise.resolve(buildResultMap(text, source))
+      } catch (e: ResponseStoppedException) {
+        val partial = e.response.text
+        if (!partial.isNullOrBlank()) {
+          Log.w(TAG, "analyzeImage stopped (${e.localizedMessage}), returning response text")
+          promise.resolve(buildResultMap(partial, "in_cloud"))
+        } else {
+          Log.e(TAG, "analyzeImage stopped with empty output", e)
+          promise.reject("FIREBASE_AI_VISION_ERROR", e.localizedMessage ?: "Image analysis stopped", e)
+        }
       } catch (e: Exception) {
         Log.e(TAG, "analyzeImage failed", e)
         promise.reject("FIREBASE_AI_VISION_ERROR", e.localizedMessage ?: "Image analysis failed", e)

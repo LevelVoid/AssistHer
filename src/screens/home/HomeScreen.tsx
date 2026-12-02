@@ -1073,10 +1073,11 @@ export default function HomeScreen() {
     setGoalsLoading(true);
     try {
       const result = await aiBrain.getDailyGoals(forceRefresh);
-      setGoals(result.output.goals);
+      if (result.output.goals.length > 0) {
+        setGoals(result.output.goals);
+      }
     } catch (e) {
       console.warn('[HomeScreen] getDailyGoals error:', e);
-      setGoals([]);
     } finally {
       setGoalsLoading(false);
     }

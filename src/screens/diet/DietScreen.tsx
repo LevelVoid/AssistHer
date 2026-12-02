@@ -116,6 +116,7 @@ const sug = StyleSheet.create({
 
 // ── Meal log card (mirrors iOS LogsTableViewCell / diet.png) ──────────────
 function MealRow({meal, onDelete}: {meal: any; onDelete: () => void}) {
+  const [imgFailed, setImgFailed] = useState(false);
   const cal = Math.round(meal.customCalories ?? meal.calories ?? 0);
   const p = Math.round(meal.proteinContent ?? meal.proteinG ?? 0);
   const c = Math.round(meal.carbsContent ?? meal.carbsG ?? 0);
@@ -130,7 +131,14 @@ function MealRow({meal, onDelete}: {meal: any; onDelete: () => void}) {
   return (
     <Pressable style={ml.card} onLongPress={confirmDelete}>
       <View style={ml.thumbWrap}>
-        {ImageMap.dietPlaceholder ? (
+        {meal.imageUri && !imgFailed ? (
+          <Image
+            source={{uri: meal.imageUri}}
+            style={ml.thumb}
+            resizeMode="cover"
+            onError={() => setImgFailed(true)}
+          />
+        ) : ImageMap.dietPlaceholder ? (
           <Image source={ImageMap.dietPlaceholder} style={ml.thumb} resizeMode="cover" />
         ) : (
           <Utensils color={Colors.primary} size={26} />

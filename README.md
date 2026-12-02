@@ -14,7 +14,7 @@ React Native UI (Today / Diet / Workout / Chat / Profile)
   │     └─► FirebaseAIHybridEngine.ts
   │           └─► FirebaseAIHybridModule.kt (Firebase BoM 35.2.0 / Kotlin 2.4.0)
   │                 ├─► Firebase AI Logic (`PREFER_ON_DEVICE`: Gemini Nano 4 via AICore)
-  │                 ├─► Cloud Fallback (`gemini-3.5-flash` via Gemini Developer API)
+  │                 ├─► Cloud Fallback (`gemini-3.5-flash` via Vertex AI / Agent Platform Gemini API)
   │                 ├─► Firebase App Check (`useLimitedUseAppCheckTokens = true`)
   │                 └─► Firebase Remote Config (`ai_cloud_model`, `ai_inference_mode`, `ai_chat_temperature`)
   └─► FirebasePlatformService.ts
@@ -48,7 +48,7 @@ React Native UI (Today / Diet / Workout / Chat / Profile)
 
 ### Prerequisites
 * Node.js `>= 22.11.0`, JDK 17+, Android SDK (`compileSdk 36`, `minSdk 26`)
-* A Firebase project with **Firebase AI Logic (Gemini Developer API)**, **App Check**, **Authentication (Google & Anonymous)**, **Remote Config**, and **Cloud Firestore** enabled.
+* A Firebase project with **Firebase AI Logic (Vertex AI / Agent Platform Gemini API)**, **App Check**, **Authentication (Google & Anonymous)**, **Remote Config**, and **Cloud Firestore** enabled.
 
 ### Setup & Run
 1. **Install JS dependencies**:

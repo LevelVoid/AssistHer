@@ -266,9 +266,17 @@ export function stripMarkdownFences(raw: string): string {
     clean = lines.join('\n').trim();
   }
   const firstBrace = clean.indexOf('{');
-  const lastBrace = clean.lastIndexOf('}');
-  if (firstBrace !== -1 && lastBrace > firstBrace) {
-    clean = clean.slice(firstBrace, lastBrace + 1);
+  const firstBracket = clean.indexOf('[');
+  if (firstBracket !== -1 && (firstBrace === -1 || firstBracket < firstBrace)) {
+    const lastBracket = clean.lastIndexOf(']');
+    if (lastBracket > firstBracket) {
+      clean = clean.slice(firstBracket, lastBracket + 1);
+    }
+  } else if (firstBrace !== -1) {
+    const lastBrace = clean.lastIndexOf('}');
+    if (lastBrace > firstBrace) {
+      clean = clean.slice(firstBrace, lastBrace + 1);
+    }
   }
   return clean.replace(/,\s*([\]}])/g, '$1');
 }
@@ -301,19 +309,44 @@ export function parseMealJSON(raw: string): MealRecommendationOutput {
   };
 }
 
+function normalizeGoalCategory(raw: unknown): GoalCard['category'] {
+  const s = String(raw ?? '').toLowerCase().trim();
+  if (s.includes('exerc') || s.includes('work') || s.includes('move') || s.includes('fit')) {
+    return 'exercise';
+  }
+  if (s.includes('symp') || s.includes('cycle') || s.includes('hormon') || s.includes('pain')) {
+    return 'symptoms';
+  }
+  return 'nutrition';
+}
+
 export function parseGoalsJSON(raw: string): DailyGoalsOutput {
   const clean = stripMarkdownFences(raw);
   const json = JSON.parse(clean);
 
-  const goals: GoalCard[] = (json.goals ?? []).reduce(
-    (acc: GoalCard[], g: any) => {
-      if (g.title && g.sentence && g.category) {
-        acc.push({title: g.title, sentence: g.sentence, category: g.category});
-      }
-      return acc;
-    },
-    [],
-  );
+  const rawList: any[] = Array.isArray(json)
+    ? json
+    : json.goals ?? json.dailyGoals ?? json.daily_goals ?? json.focus ?? [];
+
+  const goals: GoalCard[] = rawList.reduce((acc: GoalCard[], g: any) => {
+    if (!g || typeof g !== 'object') return acc;
+    const title = String(g.title ?? g.heading ?? g.name ?? '').trim();
+    const sentence = String(
+      g.sentence ?? g.description ?? g.text ?? g.action ?? g.goal ?? '',
+    ).trim();
+    if (title && sentence) {
+      acc.push({
+        title,
+        sentence,
+        category: normalizeGoalCategory(g.category ?? g.type),
+      });
+    }
+    return acc;
+  }, []);
+
+  if (goals.length === 0) {
+    console.warn('[parseGoalsJSON] Parsed 0 goals from model response:', clean.slice(0, 300));
+  }
 
   return {goals};
 }
